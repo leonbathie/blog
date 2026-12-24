@@ -259,7 +259,7 @@ La forme LeonTechLab s'affiche dans la langue de l'appareil : français si le fr
 figure dans ses préférences, anglais sinon. Le bouton **FR | EN** de la barre d'état, ou la
 commande `lang en` de l'invite de commande (Ctrl+K), change de langue et le choix est
 mémorisé. Un lien `?lang=en` ou `?lang=fr` impose la langue, par exemple
-`https://leonbathie.github.io/blog/?forme=leontechlab&lang=en`.
+`https://guizmi.dev/?forme=leontechlab&lang=en`.
 
 Les traductions anglaises du contenu vivent à côté du français :
 
@@ -360,12 +360,17 @@ git commit -m "Nouvelle forme : …"
 git push
 ```
 
-→ https://leonbathie.github.io/blog/
+→ https://guizmi.dev/ (l'ancienne adresse, `leonbathie.github.io/blog`, y redirige)
 
 Aucune publication manuelle, aucun secret à configurer. Le workflow est
 [.github/workflows/pages.yml](.github/workflows/pages.yml) ; il construit le site, désactive
 Jekyll et publie `dist/`. Réglage à faire une seule fois :
 *Settings → Pages → Build and deployment → **GitHub Actions***.
+
+Le domaine se règle au même endroit (*Custom domain* : `guizmi.dev`), pas dans un fichier du
+dépôt. Chez name.com, quatre enregistrements A mènent aux serveurs de GitHub Pages
+(`185.199.108.153` à `185.199.111.153`) et `www` est un CNAME vers `leonbathie.github.io`.
+GitHub renouvelle le certificat HTTPS tout seul tant que ces lignes restent en place.
 
 Les adresses étant en mode hash (`/#/recherche/mon-article`), aucune règle de réécriture
 n'est nécessaire et les liens partagés restent valables.

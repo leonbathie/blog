@@ -24,8 +24,11 @@ const props = defineProps({ open: { type: Boolean, default: true } })
 const emit = defineEmits(['update:open'])
 const mono = inject('mono')
 
-const villageImage = `${import.meta.env.BASE_URL}arcade/village.png`
-const explorerImage = `${import.meta.env.BASE_URL}arcade/explorer.png`
+// Ces images passent par des variables CSS : une adresse relative y serait lue depuis
+// assets/ et non depuis la page. On donne donc l'adresse complète.
+const arcadeImage = (name) => new URL(`${import.meta.env.BASE_URL}arcade/${name}.png`, document.baseURI).href
+const villageImage = arcadeImage('village')
+const explorerImage = arcadeImage('explorer')
 const canvas = ref(null)
 const stage = ref(null)
 const game = createGame()
