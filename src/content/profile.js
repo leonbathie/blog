@@ -29,10 +29,10 @@ export const profile = {
 
   /** Paragraphe d'accueil */
   intro:
-    "Bienvenue dans le laboratoire d'**Ousmane Ba** (Rufisque / Dakar). À la convergence de la **cybersécurité matérielle** (injection de fautes *Faulty Cat*, audit OWASP Juice Shop, agents MCP), de la **fiabilité industrielle GMAO** (H&D Madar, IBS) et du traitement neuronal des **langues africaines** (claviers *Fulfuldekey, Wolofkey, Joolakey* & plateforme *Lingoo*).",
+    "Bienvenue dans le laboratoire d'**Ousmane Ba** (Rufisque / Dakar). À la convergence de la **cybersécurité matérielle** (injection de fautes *Faulty Cat*, audit OWASP Juice Shop, agents MCP), de la **fiabilité industrielle GMAO** (H&D Madar, IBS) et du traitement neuronal des **langues africaines** (claviers *Fulfuldekey, Wolofkey, Joolakey* & dictée *Tappirgal*).",
 
-  /** Nombre de dépôts sur github.com/leonbathie */
-  githubRepoCount: 29,
+  /** Nombre de dépôts publics sur github.com/leonbathie */
+  githubRepoCount: 26,
 
   /** Chiffres clés (category = filtre d'articles associé) */
   highlights: [
@@ -55,7 +55,7 @@ export const profile = {
     {
       id: 'speech',
       tag: 'KOTLIN // ASR-TTS',
-      title: '6 Claviers & Lingoo.tech',
+      title: '6 Claviers & Dictée Pulaar',
       text: 'Architecture Android/iOS native pour **Fulfuldekey** (Tappirgal Pulaar), **Wolofkey**, **Joolakey**, **Sooninkekey**, **Mandinkakey**, **Seereerkey** et fine-tuning Whisper.',
       cta: "Inspecter l'écosystème Kotlin",
       to: { name: 'projects' },

@@ -126,7 +126,7 @@ const DICT = {
     },
     projects: {
       title: 'Projets',
-      lead: '{n} dépôts sur GitHub, dont {m} ici. Chaque étiquette porte un vrai code-barres.',
+      lead: '{m} projets, dont {n} dépôts publics à ouvrir. Chaque étiquette porte un vrai code-barres.',
       systems: 'Systèmes en production et au banc',
       infra: 'Machines',
       repos: 'Dépôts',
@@ -280,7 +280,7 @@ const DICT = {
     },
     projects: {
       title: 'Projects',
-      lead: '{n} repositories on GitHub, {m} of them here. Every label carries a real barcode.',
+      lead: '{m} projects, {n} of them public repositories to open. Every label carries a real barcode.',
       systems: 'Systems in production and on the bench',
       infra: 'Machines',
       repos: 'Repositories',

@@ -9,14 +9,16 @@ const filter = ref('all')
 
 const filters = [
   { id: 'all', label: `TOUS (${repos.length})`, active: 'bg-cyan-400 text-slate-950', idle: 'bg-white/5 text-slate-300 border-white/10' },
+  { id: 'key', label: 'LANGUES AFRICAINES', active: 'bg-cyan-400 text-slate-950', idle: 'bg-white/5 text-cyan-300 border-cyan-500/30' },
+  { id: 'ai', label: 'IA & VISION', active: 'bg-violet-400 text-slate-950', idle: 'bg-white/5 text-violet-300 border-violet-500/30' },
   { id: 'sec', label: 'CYBERSÉCURITÉ', active: 'bg-rose-400 text-slate-950', idle: 'bg-white/5 text-rose-300 border-rose-500/30' },
-  { id: 'key', label: 'CLAVIERS AFRICAINS', active: 'bg-cyan-400 text-slate-950', idle: 'bg-white/5 text-cyan-300 border-cyan-500/30' },
-  { id: 'ai', label: 'IA, VISION & WEB', active: 'bg-violet-400 text-slate-950', idle: 'bg-white/5 text-violet-300 border-violet-500/30' },
+  { id: 'web', label: 'WEB, JEUX & OUTILS', active: 'bg-emerald-400 text-slate-950', idle: 'bg-white/5 text-emerald-300 border-emerald-500/30' },
 ]
 const BADGES = {
   sec: 'text-rose-300 border-rose-500/30 bg-rose-500/10',
   key: 'text-cyan-300 border-cyan-500/30 bg-cyan-500/10',
   ai: 'text-violet-300 border-violet-500/30 bg-violet-500/10',
+  web: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10',
 }
 
 const visible = computed(() => (filter.value === 'all' ? repos : repos.filter((r) => r.cat === filter.value)))

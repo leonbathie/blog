@@ -13,7 +13,7 @@ const WEAPON_STYLES = [
 ]
 const skills = [
   { title: 'Implant #01 : Faulty Cat EMFI', note: 'Dégâts critiques sur bootloaders ARM', btn: 'bg-rose-500/20 hover:bg-rose-500 text-rose-300 border-rose-500/40' },
-  { title: 'Implant #02 : Tappirgal & Lingoo ASR', note: '6 claviers Kotlin + Whisper Pulaar/Wolof', btn: 'bg-cyan-500/20 hover:bg-cyan-400 text-cyan-300 border-cyan-500/40' },
+  { title: 'Implant #02 : Tappirgal & Dictée ASR', note: '6 claviers Kotlin + Whisper Pulaar/Wolof', btn: 'bg-cyan-500/20 hover:bg-cyan-400 text-cyan-300 border-cyan-500/40' },
   { title: 'Implant #03 : GMAO Weibull Shield', note: 'Disponibilité industrielle 98.4% (Madar/IBS)', btn: 'bg-emerald-500/20 hover:bg-emerald-400 text-emerald-300 border-emerald-500/40' },
 ]
 </script>

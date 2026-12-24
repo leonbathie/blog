@@ -30,7 +30,7 @@ onBeforeUnmount(() => observer?.disconnect())
     <div class="tr-wrap">
       <header class="tr-grid tr-head">
         <h2 class="tr-h2">{{ t('projects.title') }}</h2>
-        <p class="tr-voice">{{ t('projects.lead', { n: content.profile.githubRepoCount, m: content.repos.length }) }}</p>
+        <p class="tr-voice">{{ t('projects.lead', { n: content.repos.filter((r) => r.public).length, m: content.repos.length }) }}</p>
       </header>
     </div>
 

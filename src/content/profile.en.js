@@ -7,7 +7,7 @@ export const profileEn = {
   role: 'AI Engineer & Researcher',
 
   intro:
-    'Welcome to the lab of **Ousmane Ba** (Rufisque / Dakar). At the crossroads of **hardware cybersecurity** (*Faulty Cat* fault injection, OWASP Juice Shop audits, MCP agents), **industrial CMMS reliability** (H&D Madar, IBS) and neural processing of **African languages** (*Fulfuldekey, Wolofkey, Joolakey* keyboards & the *Lingoo* platform).',
+    'Welcome to the lab of **Ousmane Ba** (Rufisque / Dakar). At the crossroads of **hardware cybersecurity** (*Faulty Cat* fault injection, OWASP Juice Shop audits, MCP agents), **industrial CMMS reliability** (H&D Madar, IBS) and neural processing of **African languages** (*Fulfuldekey, Wolofkey, Joolakey* keyboards & *Tappirgal* dictation).',
 
   highlights: [
     { label: 'ASR WER (Pulaar)', note: 'LoRA v3' },
@@ -23,7 +23,7 @@ export const profileEn = {
       cta: 'Open the 3D oscilloscope',
     },
     {
-      title: '6 Keyboards & Lingoo.tech',
+      title: '6 Keyboards & Pulaar Dictation',
       text: 'Native Android/iOS architecture for **Fulfuldekey** (Tappirgal Pulaar), **Wolofkey**, **Joolakey**, **Sooninkekey**, **Mandinkakey**, **Seereerkey**, plus Whisper fine-tuning.',
       cta: 'Inspect the Kotlin ecosystem',
     },
