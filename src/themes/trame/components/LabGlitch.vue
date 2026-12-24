@@ -2,16 +2,17 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import RichText from '../../../components/RichText.vue'
 import { ASM_PIPELINE, BNE_WINDOW, CALIBRATION, glitchOutcome } from '../../../core/lab-math.js'
-import { dot, useCanvas } from '../canvas.js'
-import { NIGHT, ink } from '../inks.js'
+import { useCanvas } from '../canvas.js'
+import { dye } from '../dyes.js'
 import { clamp, easeInOut, mix, noise, still } from '../motion.js'
 import { string } from '../sound.js'
 import { num, t } from '../text.js'
 import Slider from './Slider.vue'
 
 /**
- * L'alimentation d'une puce, en colonnes de pastilles. L'impulsion y creuse un trou ;
- * bien placé dans la fenêtre de décodage, il fait sauter l'instruction BNE.
+ * L'alimentation d'une puce, tissée : un fil de chaîne toutes les quelques nanosecondes, haut
+ * comme la tension. L'impulsion tire les fils vers le bas ; si elle tombe pendant le décodage
+ * de BNE (fils d'accent), l'instruction saute.
  */
 const SPAN = 400 // nanosecondes affichées
 const RAIL = 3.3 // volts
@@ -27,53 +28,56 @@ const verdict = computed(() => t(`lab.glitch.${state.value}`))
 
 const canvas = ref(null)
 function draw(ctx, { w, h, now, still: frozen }) {
-  const size = w < 520 ? 7 : 10
+  const size = w < 520 ? 6 : 8
   const cols = Math.floor(w / size)
-  const wave = 26
-  const rows = Math.floor((h - wave) / size)
-  const live = { night: [], key: [], ghost: [] }
+  const wave = 30
+  const room = h - wave
+  const rows = Math.floor(room / size)
+  const { dark, mid, gold, deep } = dye.value
+  const level = (ns) => {
+    const dip = volt.value * Math.exp(-(((ns - offset.value) / (width.value * 0.62)) ** 2))
+    const hum = frozen ? 0 : (noise(Math.round(ns) * 7 + Math.floor(now / 90) * 131) - 0.5) * 0.05
+    return clamp((RAIL - dip + hum) / RAIL)
+  }
   for (let x = 0; x < cols; x++) {
     const ns = ((x + 0.5) / cols) * SPAN
-    const dip = volt.value * Math.exp(-(((ns - offset.value) / (width.value * 0.62)) ** 2))
-    const hum = frozen ? 0 : (noise(x * 7 + Math.floor(now / 90) * 131) - 0.5) * 0.07
-    const level = clamp((RAIL - dip + hum) / RAIL) * rows
     const inside = ns >= BNE_WINDOW.start && ns <= BNE_WINDOW.end
+    const top = room * (1 - level(ns) * 0.97)
+    const cx = (x + 0.5) * size
+    // Le fil de chaîne monte jusqu'à la tension ; au-dessus, il n'en reste que la trace
+    ctx.fillStyle = dark
+    ctx.globalAlpha = 0.2
+    ctx.fillRect(cx - 0.5, 0, 1, top)
+    ctx.globalAlpha = 1
+    ctx.fillStyle = inside ? gold : x % 6 < 2 ? mid : deep
+    ctx.fillRect(cx - size * 0.41, top, size * 0.82, room - top)
+    // La trame passe dessus un fil sur deux
+    ctx.fillStyle = inside ? dark : dye.value.light
+    ctx.globalAlpha = inside ? 0.24 : 0.36
     for (let y = 0; y < rows; y++) {
-      const fill = clamp(level - y)
-      const cy = (rows - y - 0.5) * size
-      if (fill > 0.04) live[inside ? 'key' : 'night'].push([(x + 0.5) * size, cy, size * 0.44 * Math.sqrt(fill)])
-      else live.ghost.push([(x + 0.5) * size, cy, 1])
+      const cy = room - (y + 1) * size
+      if (cy > top && (x + y) % 2) ctx.fillRect(cx - size * 0.41, cy + size * 0.2, size * 0.82, size * 0.42)
     }
   }
-  for (const [group, color, alpha] of [
-    ['ghost', NIGHT, 0.45],
-    ['night', NIGHT, 1],
-    ['key', ink.value.key, 1],
-  ]) {
-    ctx.globalAlpha = alpha
-    ctx.fillStyle = color
-    ctx.beginPath()
-    for (const [x, y, r] of live[group]) dot(ctx, x, y, r)
-    ctx.fill()
-  }
-  // Horloge à 40 MHz : une période toutes les 25 ns
+  // Horloge à 40 MHz : une période toutes les 25 ns, comme un fil qui passe dessus puis dessous
   ctx.globalAlpha = 1
-  ctx.strokeStyle = NIGHT
-  ctx.lineWidth = 1.5
+  ctx.strokeStyle = dark
+  ctx.lineWidth = 3
+  ctx.lineJoin = 'round'
   ctx.beginPath()
-  const [low, high] = [h - 2, h - 15]
+  const [low, high] = [h - 4, h - 18]
+  const at = (ns) => (ns / SPAN) * cols * size
   for (let ns = 0; ns < SPAN; ns += 25) {
-    const [a, b, c] = [ns, ns + 12.5, ns + 25].map((v) => (v / SPAN) * cols * size)
-    ctx.moveTo(a, low)
-    ctx.lineTo(a, high)
-    ctx.lineTo(b, high)
-    ctx.lineTo(b, low)
-    ctx.lineTo(c, low)
+    if (!ns) ctx.moveTo(0, low)
+    ctx.lineTo(at(ns + 3), high)
+    ctx.lineTo(at(ns + 10), high)
+    ctx.lineTo(at(ns + 14), low)
+    ctx.lineTo(at(ns + 25), low)
   }
   ctx.stroke()
   return !frozen
 }
-const toile = useCanvas(canvas, draw, { every: 85 })
+const toile = useCanvas(canvas, draw, { every: () => 85 })
 watch([offset, width, volt], () => toile.wake())
 watch(state, (value) => value === 'success' && [7, 9, 11, 14].forEach((n, i) => ring(n, i * 0.07)))
 let asked = false
@@ -110,14 +114,14 @@ const at = (ns) => `${(ns / SPAN) * 100}%`
 <template>
   <div class="tr-lab">
     <div class="tr-lab__side">
-      <h3 class="tr-lab__title">{{ t('lab.glitch.title') }}</h3>
+      <h3 class="tr-h2">{{ t('lab.glitch.title') }}</h3>
       <RichText tag="p" :text="t('lab.glitch.text')" />
       <Slider v-model="offset" :label="t('lab.glitch.offset')" :min="50" :max="300" :value="`${num(offset)} ns`" />
       <Slider v-model="width" :label="t('lab.glitch.width')" :min="5" :max="90" :value="`${num(width)} ns`" />
       <Slider v-model="volt" :label="t('lab.glitch.volt')" :min="0.5" :max="2.8" :step="0.05" :value="`${num(volt, 2)} V`" />
       <ol class="tr-asm" :class="`is-${state}`">
         <li v-for="line in ASM_PIPELINE" :key="line.addr" :class="`is-${line.op.toLowerCase()}`">
-          <span class="tr-soft">{{ line.addr }}</span
+          <span>{{ line.addr }}</span
           ><b>{{ line.op }}</b
           ><span>{{ line.arg }}</span>
         </li>
@@ -126,7 +130,7 @@ const at = (ns) => `${(ns / SPAN) * 100}%`
 
     <div class="tr-lab__main">
       <div class="tr-scope">
-        <p class="tr-label" :style="{ left: at(BNE_WINDOW.start) }">{{ t('lab.glitch.window') }}, {{ BNE_WINDOW.start }}–{{ BNE_WINDOW.end }} ns</p>
+        <p :style="{ marginLeft: at(BNE_WINDOW.start) }">{{ t('lab.glitch.window') }}, {{ BNE_WINDOW.start }}–{{ BNE_WINDOW.end }} ns</p>
         <canvas
           ref="canvas"
           class="tr-lab__canvas is-drag"
@@ -135,11 +139,11 @@ const at = (ns) => `${(ns / SPAN) * 100}%`
           @pointerdown="drag"
           @pointermove="drag"
         />
-        <p class="tr-scope__axis tr-label"><span>0 ns</span><span>{{ t('lab.glitch.clock') }}, 40 MHz</span><span>{{ SPAN }} ns</span></p>
+        <p class="tr-scope__axis tr-small"><span>0 ns</span><span>{{ t('lab.glitch.clock') }}, 40 MHz</span><span>{{ SPAN }} ns</span></p>
       </div>
-      <div class="tr-lab__verdict is-word">
+      <div class="tr-lab__verdict">
         <p role="status">
-          <strong class="tr-big tr-big--word">{{ verdict[0] }}</strong> <span class="tr-voice">{{ verdict[1] }}</span>
+          <strong class="tr-lab__value is-word">{{ verdict[0] }}</strong> <span>{{ verdict[1] }}</span>
         </p>
         <button type="button" class="tr-btn" @click="calibrate">{{ t('lab.glitch.calibrate') }}</button>
       </div>
@@ -149,25 +153,24 @@ const at = (ns) => `${(ns / SPAN) * 100}%`
 
 <style>
 .tr-scope > p:first-child {
-  position: relative;
   width: max-content;
-  max-width: 56%;
-  margin-bottom: 6px;
-  padding-left: 7px;
-  border-left: 3px solid var(--tr-key);
+  max-width: 60%;
+  margin-bottom: 8px;
+  padding-left: 9px;
+  border-left: 5px solid var(--tr-gold);
+  font-size: 16px;
+  line-height: 1.3;
 }
 .tr-scope__axis {
   display: flex;
   justify-content: space-between;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 .tr-asm {
   display: grid;
-  font: 500 13px/1 var(--tr-mono);
-  font-stretch: 87.5%;
+  font: 400 16px/1 var(--tr-mono);
 }
 .tr-asm li {
-  position: relative;
   display: grid;
   grid-template-columns: 11ch 5ch 1fr;
   gap: 8px;
@@ -178,23 +181,13 @@ const at = (ns) => `${(ns / SPAN) * 100}%`
     color 0.25s;
 }
 .tr-asm.is-success .is-bne {
-  background: var(--tr-key);
-  color: #fff;
+  background: var(--tr-gold);
+  color: var(--tr-dark);
   text-decoration: line-through;
-}
-.tr-asm.is-success .is-bne .tr-soft {
-  color: inherit;
 }
 .tr-asm.is-success li:last-child,
 .tr-asm:not(.is-success) .is-bne {
-  background: var(--tr-night);
-  color: var(--tr-paper);
-}
-.tr-asm.is-success li:last-child .tr-soft,
-.tr-asm:not(.is-success) .is-bne .tr-soft {
-  color: #a3a8b0;
-}
-.tr-asm:not(.is-success) li:last-child {
-  opacity: 0.55;
+  background: var(--tr-deep);
+  color: var(--tr-cotton);
 }
 </style>

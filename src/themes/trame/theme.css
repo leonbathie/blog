@@ -1,30 +1,13 @@
 /*
- * Forme 8, « Trame ». Socle commun : polices, tons, grille, titres, boutons.
+ * Forme 8, « Trame ». Socle commun : bains, grille, titres, étiquettes, boutons.
  * Le style propre à un composant se trouve dans son fichier .vue.
+ *
+ * Ojuju (fonderie Udi, Nigeria), Fira Sans et Iosevka Charon Mono dessinent toutes
+ * les trois ɓ ɗ ƴ ŋ : aucune police de secours n'est nécessaire pour le pulaar.
  */
-
-/* ɓ ɗ ƴ et leurs capitales manquent aux quatre polices de la forme : six glyphes de
-   Noto Sans (SIL Open Font License 1.1), en graisse et chasse variables, prennent le relais. */
-@font-face {
-  font-family: 'Trame Crochets';
-  src: url('./crochets.woff2') format('woff2');
-  font-weight: 400 900;
-  font-stretch: 62.5% 100%;
-  unicode-range: U+0181, U+0253, U+018A, U+0257, U+01B3, U+01B4;
-}
-
-/* Repli d'Anybody, réduit à la même largeur : rien ne déborde si les polices tardent ou manquent */
-@font-face {
-  font-family: 'Trame Repli';
-  src: local('Arial Black'), local('Arial Bold'), local('Helvetica Bold'), local('Roboto Black');
-  size-adjust: 74%;
-  ascent-override: 112%;
-  descent-override: 24%;
-}
-
 html[data-theme='trame'],
 html[data-theme='trame'] body {
-  background: #0b0c0e;
+  background: #0a0d30;
 }
 html[data-theme='trame'] {
   scroll-padding-top: 88px;
@@ -33,71 +16,90 @@ html[data-theme='trame'].tr-locked {
   overflow: hidden;
 }
 
+/* Repli d'Ojuju, réduit à la même largeur : rien ne déborde si les polices tardent ou manquent */
+@font-face {
+  font-family: 'Ojuju Repli';
+  src: local('Arial Black'), local('Arial Bold'), local('Helvetica Bold'), local('Roboto Black');
+  size-adjust: 84%;
+}
+
 .theme-trame {
-  --tr-paper: #f2eee5;
-  --tr-night: #0b0c0e;
-  --tr-ash: #a9adb5;
-  --tr-side: max(4vw, 16px);
+  --tr-side: max(4vw, 18px);
   --tr-gutter: clamp(16px, 2vw, 32px);
   --tr-bar: 64px;
-  --tr-max: 1680px;
-  --tr-pad: clamp(80px, 9vw, 152px);
-  --tr-display: 'Anybody', 'Trame Crochets', 'Trame Repli', sans-serif;
-  --tr-voice: 'Instrument Serif', 'Trame Crochets', Georgia, serif;
-  --tr-text: 'Archivo', 'Trame Crochets', system-ui, sans-serif;
-  --tr-mono: 'Martian Mono', 'Trame Crochets', ui-monospace, Consolas, monospace;
+  --tr-max: 1600px;
+  --tr-pad: clamp(88px, 10vw, 168px);
+  --tr-dip: clamp(80px, 11vw, 170px);
+  --tr-display: 'Ojuju', 'Ojuju Repli', sans-serif;
+  --tr-text: 'Fira Sans', system-ui, sans-serif;
+  --tr-mono: 'Iosevka Charon Mono', ui-monospace, Consolas, monospace;
   --tr-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   position: relative;
   overflow-x: clip;
-  background: var(--tr-paper);
-  color: var(--tr-night);
-  font: 400 17px/1.5 var(--tr-text);
+  background: var(--tr-cotton);
+  color: var(--tr-dark);
+  font: 400 18px/1.55 var(--tr-text);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 .theme-trame ::selection {
-  background: var(--tr-signal);
-  color: var(--tr-night);
+  background: var(--tr-gold);
+  color: var(--tr-dark);
 }
 .theme-trame :focus-visible {
-  outline: 3px solid var(--tr-accent, currentColor);
+  outline: 3px solid var(--tr-thread, currentColor);
   outline-offset: 3px;
 }
 .theme-trame [tabindex='-1']:focus {
   outline: none;
 }
 
-/* ---------- Tons : chaque section choisit son fond, le reste suit ---------- */
+/* ---------- Bains : chaque section choisit sa profondeur, le reste suit ----------
+   --tr-thread est le fil d'accent, assez contrasté sur ce fond pour porter du texte. */
 .theme-trame,
-.theme-trame [data-tone='paper'] {
-  --tr-bg: var(--tr-paper);
-  --tr-fg: var(--tr-night);
-  --tr-soft: #5c6067;
-  --tr-line: rgb(11 12 14 / 0.2);
-  --tr-accent: var(--tr-key);
+.theme-trame [data-bath='0'] {
+  --tr-bg: var(--tr-cotton);
+  --tr-fg: var(--tr-dark);
+  --tr-soft: color-mix(in oklab, var(--tr-dark) 74%, var(--tr-cotton));
+  --tr-line: color-mix(in oklab, var(--tr-dark) 22%, transparent);
+  --tr-thread: var(--tr-mid);
 }
-.theme-trame [data-tone='night'] {
-  --tr-bg: var(--tr-night);
-  --tr-fg: var(--tr-paper);
-  --tr-soft: #a3a8b0;
-  --tr-line: rgb(242 238 229 / 0.22);
-  --tr-accent: var(--tr-key-night);
+.theme-trame [data-bath='1'] {
+  --tr-bg: var(--tr-pale);
+  --tr-fg: var(--tr-dark);
+  --tr-soft: color-mix(in oklab, var(--tr-dark) 80%, var(--tr-pale));
+  --tr-line: color-mix(in oklab, var(--tr-dark) 26%, transparent);
+  --tr-thread: var(--tr-mid);
 }
-.theme-trame [data-tone='key'] {
-  --tr-bg: var(--tr-key);
-  --tr-fg: #fff;
-  --tr-soft: rgb(255 255 255 / 0.88);
-  --tr-line: rgb(255 255 255 / 0.36);
-  --tr-accent: #fff;
+.theme-trame [data-bath='2'] {
+  --tr-bg: var(--tr-light);
+  --tr-fg: var(--tr-dark);
+  --tr-soft: color-mix(in oklab, var(--tr-dark) 90%, var(--tr-light));
+  --tr-line: color-mix(in oklab, var(--tr-dark) 36%, transparent);
+  --tr-thread: var(--tr-deep);
 }
-.theme-trame [data-tone='signal'] {
-  --tr-bg: var(--tr-signal);
-  --tr-fg: var(--tr-night);
-  --tr-soft: rgb(11 12 14 / 0.76);
-  --tr-line: rgb(11 12 14 / 0.3);
-  --tr-accent: var(--tr-night);
+.theme-trame [data-bath='3'] {
+  --tr-bg: var(--tr-mid);
+  --tr-fg: var(--tr-cotton);
+  --tr-soft: color-mix(in oklab, var(--tr-cotton) 88%, var(--tr-mid));
+  --tr-line: color-mix(in oklab, var(--tr-cotton) 32%, transparent);
+  --tr-thread: var(--tr-gold-text);
 }
-.theme-trame [data-tone] {
+.theme-trame [data-bath='4'] {
+  --tr-bg: var(--tr-deep);
+  --tr-fg: var(--tr-cotton);
+  --tr-soft: color-mix(in oklab, var(--tr-cotton) 76%, var(--tr-deep));
+  --tr-line: color-mix(in oklab, var(--tr-cotton) 26%, transparent);
+  --tr-thread: var(--tr-gold-text);
+}
+.theme-trame [data-bath='5'] {
+  --tr-bg: var(--tr-dark);
+  --tr-fg: var(--tr-cotton);
+  --tr-soft: color-mix(in oklab, var(--tr-cotton) 72%, var(--tr-dark));
+  --tr-line: color-mix(in oklab, var(--tr-cotton) 24%, transparent);
+  --tr-thread: var(--tr-gold-text);
+}
+.theme-trame [data-bath] {
   background-color: var(--tr-bg);
   color: var(--tr-fg);
 }
@@ -115,71 +117,55 @@ html[data-theme='trame'].tr-locked {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: var(--tr-gutter);
 }
+/* En bas, la place de la ligne de trempage du bain suivant */
 .tr-sec {
   position: relative;
-  padding-block: var(--tr-pad);
-}
-/* Petites croix aux croisements de la grille, comme les repères d'une feuille d'imprimeur */
-.tr-cross {
-  --tr-cross-y: calc(var(--tr-pad) / 2);
-}
-.tr-cross::before {
-  content: '';
-  position: absolute;
-  inset: 0 max(var(--tr-side), calc((100% - var(--tr-max)) / 2 + var(--tr-side)));
-  pointer-events: none;
-  background: var(--tr-line);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 4.5h9M4.5 0v9' stroke='%23000'/%3E%3C/svg%3E")
-    0 var(--tr-cross-y) / 25% 176px;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 4.5h9M4.5 0v9' stroke='%23000'/%3E%3C/svg%3E")
-    0 var(--tr-cross-y) / 25% 176px;
-}
-/* Les croix vivent dans les blancs : un bloc de contenu passe toujours devant */
-:where(.tr-cross > .tr-wrap:not(.tr-hero__in) > *) {
-  background: var(--tr-bg);
+  padding-block: var(--tr-pad) calc(var(--tr-dip) + 56px);
 }
 .tr-head {
-  row-gap: 24px;
-  align-items: start;
+  row-gap: 28px;
+  align-items: end;
   margin-bottom: clamp(40px, 5vw, 80px);
 }
 .tr-head > :first-child {
-  grid-column: 1 / 7;
+  grid-column: 1 / 8;
 }
-.tr-head > .tr-voice {
-  grid-column: 7 / 13;
+.tr-head > .tr-lead {
+  grid-column: 8 / 13;
 }
 
 /* ---------- Textes ---------- */
+.tr-h1,
 .tr-h2,
-.tr-h3,
-.tr-big {
+.tr-h3 {
   font-family: var(--tr-display);
-  font-weight: 900;
-  font-stretch: 72%;
-  text-transform: uppercase;
+  font-weight: 800;
   text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.tr-h1 {
+  font-size: clamp(54px, 9.4vw, 164px);
+  line-height: 0.86;
+  letter-spacing: -0.015em;
 }
 .tr-h2 {
-  font-size: clamp(36px, 4.4vw, 66px);
-  line-height: 0.9;
+  font-size: clamp(34px, 4.2vw, 68px);
+  line-height: 0.96;
+  letter-spacing: -0.01em;
 }
 .tr-h3 {
-  font-size: clamp(20px, 1.75vw, 26px);
-  line-height: 0.98;
+  font-size: clamp(21px, 1.75vw, 27px);
+  line-height: 1.08;
 }
-.tr-big {
-  font-size: clamp(56px, 8.6vw, 128px);
-  line-height: 0.84;
-}
-.tr-voice {
-  max-width: 32ch;
-  font: italic 400 clamp(22px, 2.2vw, 32px) / 1.14 var(--tr-voice);
+.tr-lead {
+  max-width: 34ch;
+  font-size: clamp(20px, 1.75vw, 27px);
+  line-height: 1.36;
   text-wrap: pretty;
 }
-.tr-label {
-  font: 500 12px/1.4 var(--tr-mono);
-  font-stretch: 87.5%;
+.tr-small {
+  font-size: 15px;
+  line-height: 1.4;
 }
 .tr-soft {
   color: var(--tr-soft);
@@ -187,14 +173,21 @@ html[data-theme='trame'].tr-locked {
 .tr-num {
   font-variant-numeric: tabular-nums;
 }
+/* Point devant : le soulignement est une piqûre, qui se serre au survol */
 .tr-link {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.22em;
-  transition: text-decoration-thickness 0.15s;
+  position: relative;
+  padding-bottom: 5px;
+  background: repeating-linear-gradient(90deg, var(--tr-thread) 0 8px, transparent 8px 13px) 0 100% / 100% 2px no-repeat;
+  font-weight: 500;
+  transition: background-size 0.25s var(--tr-ease);
 }
 .tr-link:hover {
-  text-decoration-thickness: 3px;
+  background-size: 100% 5px;
+}
+.tr-link::after {
+  content: '';
+  position: absolute;
+  inset: -9px 0;
 }
 .tr-hide {
   position: absolute;
@@ -205,119 +198,106 @@ html[data-theme='trame'].tr-locked {
   white-space: nowrap;
 }
 .theme-trame code {
-  font: 500 0.86em var(--tr-mono);
-  font-stretch: 87.5%;
+  font: 400 0.92em var(--tr-mono);
 }
 
-/* ---------- Boutons : l'encre monte au survol ---------- */
+/* ---------- Au survol, la trame passe rang par rang, d'un bord puis de l'autre ---------- */
+.tr-btn,
+.tr-fill {
+  --pass: 0;
+  --row: linear-gradient(var(--tr-gold) 0 0);
+  --size: calc(var(--pass) * 100%) 20.5% no-repeat;
+  background:
+    var(--row) 0 0% / var(--size),
+    var(--row) 100% 25% / var(--size),
+    var(--row) 0 50% / var(--size),
+    var(--row) 100% 75% / var(--size),
+    var(--row) 0 100% / var(--size),
+    var(--tr-btn-bg, transparent);
+  transition:
+    background-size 0.34s var(--tr-ease),
+    color 0.12s 0.1s;
+}
+.tr-btn:hover,
+.tr-btn:focus-visible,
+.tr-fill:hover,
+.tr-fill:focus-visible {
+  --pass: 1;
+  color: var(--tr-dark);
+}
 .tr-btn {
   --tr-btn-bg: var(--tr-fg);
   --tr-btn-fg: var(--tr-bg);
-  --tr-btn-fill: var(--tr-key);
-  --tr-btn-on: #fff;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 48px;
-  padding: 0 20px;
-  background: var(--tr-btn-bg);
+  min-height: 50px;
+  padding: 0 24px;
   color: var(--tr-btn-fg);
-  font: 600 13px/1.2 var(--tr-mono);
-  font-stretch: 87.5%;
+  font: 500 16px/1.2 var(--tr-text);
   text-align: center;
-  transition: color 0.2s;
-}
-.tr-btn::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--tr-btn-fill);
-  transform: translateY(101%);
-  transition: transform 0.38s var(--tr-ease);
-}
-.tr-btn:hover,
-.tr-btn:focus-visible {
-  color: var(--tr-btn-on);
-}
-.tr-btn:hover::before,
-.tr-btn:focus-visible::before {
-  transform: none;
 }
 .tr-btn--line {
   --tr-btn-bg: transparent;
   --tr-btn-fg: var(--tr-fg);
-  --tr-btn-fill: var(--tr-fg);
-  --tr-btn-on: var(--tr-bg);
-  box-shadow: inset 0 0 0 1px currentColor;
+  box-shadow: inset 0 0 0 2px currentColor;
 }
-.theme-trame [data-tone='key'] .tr-btn,
-.theme-trame [data-tone='signal'] .tr-btn:not(.tr-btn--line) {
-  --tr-btn-fill: var(--tr-signal);
-  --tr-btn-on: var(--tr-night);
-}
-.theme-trame [data-tone='signal'] .tr-btn:not(.tr-btn--line) {
-  --tr-btn-fill: var(--tr-key);
-  --tr-btn-on: #fff;
+.tr-btn--line:hover,
+.tr-btn--line:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--tr-gold);
 }
 
-/* Choix exclusifs : une rangée de cases accolées */
+/* Choix exclusifs : le choix actif porte un fil d'accent */
 .tr-seg {
   display: flex;
   flex-wrap: wrap;
-  gap: 0;
-  padding: 1px 0 0 1px;
+  gap: 4px 6px;
 }
 .tr-seg > button {
   min-height: 44px;
-  margin: -1px 0 0 -1px;
   padding: 0 14px;
-  border: 1px solid var(--tr-line);
-  font: 500 12px/1.2 var(--tr-mono);
-  font-stretch: 87.5%;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
+  background: linear-gradient(var(--tr-thread) 0 0) 0 100% / 0 4px no-repeat;
+  box-shadow: inset 0 -1px 0 var(--tr-line);
+  font: 500 16px/1.2 var(--tr-text);
+  transition: background-size 0.35s var(--tr-ease);
 }
 .tr-seg > button:hover {
-  background: var(--tr-line);
+  background-size: 40% 4px;
 }
 .tr-seg > button[aria-pressed='true'],
 .tr-seg > button[aria-selected='true'] {
-  border-color: var(--tr-fg);
-  background: var(--tr-fg);
-  color: var(--tr-bg);
+  background-size: 100% 4px;
+  font-weight: 700;
 }
-.tr-pill {
+/* La graisse change au choix : la place du gras est déjà prise */
+.tr-seg > button::after {
+  content: attr(data-text);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-weight: 700;
+  visibility: hidden;
+}
+
+/* Étiquette tissée : un petit aplat cousu sur ce qui se trouve dessous */
+.tr-tag {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px 4px;
-  background: var(--tr-signal);
-  color: var(--tr-night);
-  font: 600 11.5px/1.2 var(--tr-mono);
-  font-stretch: 87.5%;
+  padding: 5px 10px;
+  background: var(--tr-gold);
+  color: var(--tr-dark);
+  font: 500 15px/1.25 var(--tr-text);
 }
 
 @media (max-width: 860px) {
-  .tr-cross::before {
-    display: none;
-  }
   .tr-grid {
     column-gap: 12px;
   }
   .tr-head > :first-child,
-  .tr-head > .tr-voice {
+  .tr-head > .tr-lead {
     grid-column: 1 / -1;
-  }
-}
-@media (pointer: coarse) {
-  .tr-seg > button {
-    min-height: 46px;
   }
 }
 @media print {

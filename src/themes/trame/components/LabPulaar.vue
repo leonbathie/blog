@@ -2,11 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import RichText from '../../../components/RichText.vue'
 import { IMPLOSIVES, IMPLOSIVE_RE, PULAAR_SAMPLES, compressionRate, morphTokens, splitWords, standardTokens } from '../../../core/lab-math.js'
-import { letter } from '../glyphs.js'
 import { string } from '../sound.js'
 import { num, pct, t } from '../text.js'
 
-/** Le même texte, découpé par deux tokenizers : des miettes d'un côté, des mots de l'autre */
+/** Le même texte, coupé par deux tokenizers : des chutes de tissu d'un côté, des mots entiers de l'autre */
 const text = ref(PULAAR_SAMPLES[0].text)
 const tongue = computed(() => (text.value === PULAAR_SAMPLES[2].text ? 'wo' : 'ff'))
 const field = ref(null)
@@ -25,12 +24,6 @@ const cuts = computed(() => [
 const size = (cut) => cut.words.reduce((n, w) => n + w.length, 0)
 const gain = computed(() => compressionRate({ length: size(cuts.value[0]) }, { length: size(cuts.value[1]) }))
 
-/** Pastilles d'une lettre, en un seul tracé */
-const disc = ([x, y], r) => `M${x + 0.5 - r} ${y + 0.5}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`
-const keys = IMPLOSIVES.map((char) => {
-  const cells = letter(char)
-  return { char, on: cells.filter((c) => c[2]).map((c) => disc(c, 0.46)).join(''), off: cells.filter((c) => !c[2]).map((c) => disc(c, 0.09)).join('') }
-})
 async function insert(char) {
   const el = field.value
   const [from, to] = [el.selectionStart ?? text.value.length, el.selectionEnd ?? text.value.length]
@@ -72,41 +65,42 @@ onBeforeUnmount(hush)
 <template>
   <div class="tr-lab">
     <div class="tr-lab__side">
-      <h3 class="tr-lab__title">{{ t('lab.pulaar.title') }}</h3>
+      <h3 class="tr-h2">{{ t('lab.pulaar.title') }}</h3>
       <RichText tag="p" :text="t('lab.pulaar.text')" />
       <div class="tr-seg" role="group" :aria-label="t('lab.pulaar.samples')">
-        <button v-for="(s, i) in PULAAR_SAMPLES" :key="s.text" type="button" :aria-pressed="text === s.text" @click="text = s.text">
+        <button v-for="(s, i) in PULAAR_SAMPLES" :key="s.text" type="button" :data-text="t('lab.pulaar.names')[i]" :aria-pressed="text === s.text" @click="text = s.text">
           {{ t('lab.pulaar.names')[i] }}
         </button>
       </div>
       <label class="tr-field">
-        <span class="tr-label">{{ t('lab.pulaar.field') }}</span>
+        <span>{{ t('lab.pulaar.field') }}</span>
         <textarea ref="field" v-model="text" rows="2" maxlength="140" spellcheck="false" />
       </label>
       <div class="tr-keys" role="group" :aria-label="t('lab.pulaar.keys')">
-        <button v-for="k in keys" :key="k.char" type="button" :aria-label="t('lab.pulaar.key', { c: k.char })" @click="insert(k.char)">
-          <svg viewBox="0 0 7 11" aria-hidden="true"><path :d="k.on" /><path :d="k.off" /></svg>
-        </button>
+        <button v-for="char in IMPLOSIVES" :key="char" type="button" lang="ff" :aria-label="t('lab.pulaar.key', { c: char })" @click="insert(char)">{{ char }}</button>
       </div>
     </div>
 
     <div class="tr-lab__main">
       <section v-for="cut in cuts" :key="cut.id" class="tr-cut" :class="`is-${cut.id}`">
-        <header class="tr-label">
+        <header>
           <h4>{{ t(`lab.pulaar.${cut.id}`) }}</h4>
           <span class="tr-num">{{ t('lab.pulaar.tokens', { n: num(size(cut)) }) }}</span>
         </header>
         <p :lang="tongue">
           <span v-for="(word, w) in cut.words" :key="w" class="tr-cut__word"
-            ><b v-for="token in word" :key="token.n" :class="{ 'is-hook': token.hook, 'is-tail': token.tail, 'is-on': playing === `${cut.id}:${token.n}` }">{{
-              token.text
-            }}</b
+            ><b
+              v-for="token in word"
+              :key="token.n"
+              :class="{ 'is-hook': token.hook, 'is-tail': token.tail, 'is-on': playing === `${cut.id}:${token.n}` }"
+              :style="{ '--shift': `${((token.n * 7) % 5) - 2}px` }"
+              >{{ token.text }}</b
             >{{ ' ' }}</span
           >
         </p>
       </section>
       <div class="tr-lab__verdict">
-        <p role="status"><strong class="tr-big">{{ pct(-gain).replace('-', '\u2212') }}</strong> <span class="tr-voice">{{ t('lab.pulaar.gain') }}</span></p>
+        <p role="status"><strong class="tr-lab__value">{{ pct(-gain).replace('-', '\u2212') }}</strong> <span>{{ t('lab.pulaar.gain') }}</span></p>
         <button type="button" class="tr-btn" @click="listen">{{ t('lab.pulaar.play') }}</button>
       </div>
     </div>
@@ -114,16 +108,23 @@ onBeforeUnmount(hush)
 </template>
 
 <style>
+.tr-field span {
+  font-weight: 500;
+}
 .tr-field textarea {
   display: block;
   width: 100%;
-  margin-top: 6px;
+  margin-top: 8px;
   padding: 12px 14px;
-  border: 1px solid var(--tr-fg);
+  border: 0;
+  border-bottom: 4px solid var(--tr-deep);
   border-radius: 0;
-  background: transparent;
-  font: 500 18px/1.4 var(--tr-text);
-  resize: vertical;
+  background: color-mix(in oklab, var(--tr-cotton) 62%, transparent);
+  font: 400 20px/1.4 var(--tr-text);
+  /* Le champ suit son texte ; la poignée du navigateur coûterait une saccade à sa première apparition */
+  field-sizing: content;
+  min-height: calc(2lh + 24px);
+  resize: none;
 }
 .tr-keys {
   display: flex;
@@ -131,70 +132,75 @@ onBeforeUnmount(hush)
   gap: 8px;
 }
 .tr-keys button {
-  width: 58px;
-  height: 84px;
-  padding: 9px;
-  background: var(--tr-night);
-  color: var(--tr-signal);
+  width: 60px;
+  height: 64px;
+  background: var(--tr-deep);
+  color: var(--tr-cotton);
+  font: 800 34px/1 var(--tr-display);
   transition:
     transform 0.2s var(--tr-ease),
-    background-color 0.2s;
+    background-color 0.2s,
+    color 0.2s;
 }
 .tr-keys button:hover {
-  background: var(--tr-key);
-  color: #fff;
+  background: var(--tr-gold);
+  color: var(--tr-dark);
 }
 .tr-keys button:active {
   transform: translateY(4px);
 }
-.tr-keys svg {
-  width: 100%;
-  height: 100%;
-  fill: currentColor;
-}
+
+/* Chutes de tissu, coupées aux ciseaux cranteurs : les crans sont peints à la couleur du bain,
+   car une découpe (clip-path) coûterait une saccade à sa première apparition */
 .tr-cut {
-  padding-block: 16px 26px;
-  border-top: 1px solid var(--tr-line);
+  padding-block: 14px 30px;
+  border-top: 2px solid var(--tr-line);
 }
 .tr-cut header {
   display: flex;
   justify-content: space-between;
   gap: 16px;
 }
+.tr-cut h4 {
+  font-weight: 700;
+}
 .tr-cut p {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 18px;
-  margin-top: 14px;
+  gap: 12px 20px;
+  margin-top: 16px;
 }
 .tr-cut__word {
   display: inline-flex;
-  gap: 3px;
 }
 .tr-cut b {
+  --weave:
+    conic-gradient(from 225deg at 100% 50%, var(--tr-bg) 90deg, transparent 91deg) 0 4.83px / 5px 9.667px repeat-y,
+    conic-gradient(from 45deg at 0 50%, var(--tr-bg) 90deg, transparent 91deg) 100% 4.83px / 5px 9.667px repeat-y,
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 1px, transparent 1px 4px), repeating-linear-gradient(rgb(255 255 255 / 0.1) 0 1px, transparent 1px 4px);
   display: grid;
   place-items: center;
-  min-width: 22px;
-  height: 54px;
-  padding: 0 7px;
-  background: var(--tr-night);
-  color: var(--tr-signal);
-  font: 900 clamp(20px, 2vw, 28px) / 1 var(--tr-display);
-  font-stretch: 70%;
+  min-width: 34px;
+  height: 58px;
+  padding: 0 14px;
+  background: var(--weave), var(--tr-deep);
+  color: var(--tr-cotton);
+  font: 800 clamp(22px, 2vw, 29px) / 1 var(--tr-display);
   transition:
-    transform 0.18s var(--tr-ease),
-    background-color 0.18s;
+    transform 0.2s var(--tr-ease),
+    background-color 0.2s;
 }
-.tr-cut b.is-hook {
-  background: var(--tr-key);
-  color: #fff;
+.tr-cut.is-standard b {
+  transform: translateY(calc(var(--shift) * 2));
 }
 .tr-cut b.is-tail {
-  background: transparent;
-  color: inherit;
-  box-shadow: inset 0 0 0 2px currentColor;
+  background: var(--weave), var(--tr-mid);
+}
+.tr-cut b.is-hook {
+  background: var(--weave), var(--tr-gold);
+  color: var(--tr-dark);
 }
 .tr-cut b.is-on {
-  transform: translateY(-12px) scaleY(1.24);
+  transform: translateY(-14px);
 }
 </style>

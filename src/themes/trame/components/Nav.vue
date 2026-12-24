@@ -1,17 +1,18 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useThemes } from '../../../core/themes.js'
-import { useUtcClock } from '../../../core/useClock.js'
-import { INKS, ink, setInk } from '../inks.js'
-import { onScroll } from '../motion.js'
+import { DYES, dye, setDye } from '../dyes.js'
+import { clamp, onScroll } from '../motion.js'
 import { sound, tick, toggleSound } from '../sound.js'
 import { content, lang, setLang, t } from '../text.js'
 import Go from './Go.vue'
 
-/** Barre du haut : elle prend le ton de la section qui passe dessous */
+/**
+ * Barre du haut, d'où pend le tissu. Elle prend la teinte du bain qui passe dessous,
+ * et une piqûre avance sur son bord à mesure qu'on descend dans la page.
+ */
 const props = defineProps({ reading: Boolean })
 const { archive } = useThemes()
-const time = useUtcClock('')
 
 const LINKS = [
   { key: 'research', to: { name: 'articles' } },
@@ -21,18 +22,20 @@ const LINKS = [
 ]
 const links = computed(() => (archive ? [...LINKS, { key: 'forms', to: { name: 'home', hash: '#formes' } }] : LINKS))
 
-const tone = ref('paper')
+const bath = ref('0')
 const here = ref('')
-const refresh = onScroll(() => {
-  let current = 'paper'
+const way = ref(0)
+const refresh = onScroll((y) => {
+  let current = '0'
   let section = ''
   for (const el of document.querySelectorAll('.theme-trame [data-nav]')) {
     const { top } = el.getBoundingClientRect()
-    if (top <= 40) current = el.dataset.tone
+    if (top <= 40) current = el.dataset.bath
     if (top <= window.innerHeight * 0.45) section = el.dataset.nav
   }
-  tone.value = current
+  bath.value = current
   here.value = props.reading ? 'research' : section
+  way.value = clamp(y / Math.max(1, document.documentElement.scrollHeight - window.innerHeight))
 })
 watch(() => props.reading, () => nextTick(refresh))
 
@@ -64,14 +67,14 @@ function pickLang(id) {
   setLang(id)
   tick()
 }
+const checks = (d) => ({ '--a': d.mid, '--b': d.light, '--c': d.gold })
 defineExpose({ close, refresh })
 </script>
 
 <template>
-  <header class="tr-nav" :data-tone="open ? 'night' : tone" @keydown="open && trap($event)">
+  <header class="tr-nav" :data-bath="open ? '5' : bath" :style="{ '--way': way }" @keydown="open && trap($event)">
     <div class="tr-nav__in">
-      <Go :to="{ name: 'home' }" class="tr-brand">{{ content.profile.name }}<i aria-hidden="true" /></Go>
-      <span class="tr-nav__clock tr-label tr-num">Dakar {{ time }}</span>
+      <Go :to="{ name: 'home' }" class="tr-brand">{{ content.profile.name }}</Go>
 
       <nav class="tr-nav__links" :aria-label="t('nav.label')">
         <Go v-for="l in links" :key="l.key" :to="l.to" :aria-current="here === l.key || undefined" @mouseenter="tick()">
@@ -80,40 +83,42 @@ defineExpose({ close, refresh })
       </nav>
 
       <div class="tr-nav__tools">
-        <div class="tr-inks" role="group" :aria-label="t('nav.ink')">
+        <div class="tr-dyes" role="group" :aria-label="t('nav.dye')">
           <button
-            v-for="i in INKS"
-            :key="i.id"
+            v-for="d in DYES"
+            :key="d.id"
             type="button"
-            :aria-label="t('nav.inkOf', { x: i[lang] })"
-            :title="t('nav.inkOf', { x: i[lang] })"
-            :aria-pressed="ink.id === i.id"
-            :style="{ '--ink': i.key, '--sig': i.signal }"
-            @click="setInk(i.id)"
+            :aria-label="t('nav.dyeOf', { x: d[lang] })"
+            :title="t('nav.dyeOf', { x: d[lang] })"
+            :aria-pressed="dye.id === d.id"
+            :style="checks(d)"
+            @click="setDye(d.id)"
           />
         </div>
         <button type="button" class="tr-sound" :aria-pressed="sound" :title="t('nav.sound')" @click="toggleSound">
           <span class="tr-hide">{{ t('nav.sound') }}</span>
-          <i v-for="n in 4" :key="n" aria-hidden="true" />
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path v-for="n in 4" :key="n" d="M0 2q4.4 10 0 20" :style="{ '--n': n }" />
+          </svg>
         </button>
-        <div class="tr-langs tr-label" role="group" :aria-label="t('nav.lang')">
+        <div class="tr-langs" role="group" :aria-label="t('nav.lang')">
           <button v-for="id in ['fr', 'en']" :key="id" type="button" :lang="id" :aria-pressed="lang === id" @click="pickLang(id)">
             {{ id.toUpperCase() }}
           </button>
         </div>
-        <button ref="button" type="button" class="tr-burger tr-label" :aria-expanded="open" aria-controls="tr-menu" @click="open = !open">
+        <button ref="button" type="button" class="tr-burger" :aria-expanded="open" aria-controls="tr-menu" @click="open = !open">
           {{ t(open ? 'nav.close' : 'nav.menu') }}
         </button>
       </div>
     </div>
 
-    <div v-if="open" id="tr-menu" ref="panel" class="tr-menu" data-tone="night">
+    <div v-if="open" id="tr-menu" ref="panel" class="tr-menu" data-bath="5">
       <nav :aria-label="t('nav.label')">
         <Go v-for="(l, n) in links" :key="l.key" :to="l.to" :style="{ '--n': n }">{{ t(`nav.${l.key}`) }}</Go>
       </nav>
-      <div class="tr-menu__foot tr-label">
-        <button v-for="i in INKS" :key="i.id" type="button" :aria-pressed="ink.id === i.id" @click="setInk(i.id)">
-          <i :style="{ background: i.key }" aria-hidden="true" />{{ i[lang] }}
+      <div class="tr-menu__foot">
+        <button v-for="d in DYES" :key="d.id" type="button" :aria-pressed="dye.id === d.id" @click="setDye(d.id)">
+          <i :style="checks(d)" aria-hidden="true" />{{ d[lang] }}
         </button>
       </div>
     </div>
@@ -126,8 +131,16 @@ defineExpose({ close, refresh })
   z-index: 60;
   inset: 0 0 auto;
   transition:
-    background-color 0.3s,
-    color 0.3s;
+    background-color 0.35s,
+    color 0.35s;
+}
+.tr-nav::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--tr-thread) 0 16px, transparent 16px 23px);
+  clip-path: inset(0 calc(100% - var(--way) * 100%) 0 0);
 }
 .tr-nav__in {
   display: flex;
@@ -139,146 +152,110 @@ defineExpose({ close, refresh })
   padding-inline: var(--tr-side);
 }
 .tr-brand {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
   padding-block: 10px;
-  font: 900 19px/1 var(--tr-display);
-  font-stretch: 86%;
-  text-transform: uppercase;
+  font: 800 23px/1 var(--tr-display);
   white-space: nowrap;
-}
-.tr-brand i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--tr-accent);
-  transition: transform 0.35s var(--tr-ease);
-}
-.tr-brand:hover i {
-  transform: translateY(-9px) scale(1.5);
-}
-.tr-nav__clock {
-  color: var(--tr-soft);
 }
 .tr-nav__links {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   margin-left: auto;
 }
 .tr-nav__links a {
-  position: relative;
-  padding: 12px;
-  font-size: 15px;
+  padding: 12px 13px;
+  background: repeating-linear-gradient(90deg, var(--tr-thread) 0 7px, transparent 7px 11px) 13px 38px / 0 3px no-repeat;
+  font-size: 17px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 24px;
+  transition: background-size 0.35s var(--tr-ease);
 }
-.tr-nav__links a::after {
-  content: '';
-  position: absolute;
-  inset: auto 12px 8px;
-  height: 2px;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-  transition: transform 0.3s var(--tr-ease);
-}
-.tr-nav__links a:hover::after,
-.tr-nav__links a[aria-current]::after {
-  transform: none;
+.tr-nav__links a:hover,
+.tr-nav__links a[aria-current] {
+  background-size: calc(100% - 26px) 3px;
 }
 .tr-nav__tools {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
-.tr-inks {
+
+/* Trois échantillons de tissu, deux fils sur deux */
+.tr-dyes {
   display: flex;
 }
-.tr-inks button {
+.tr-dyes button {
   display: grid;
   place-items: center;
-  width: 30px;
+  width: 32px;
   height: 44px;
 }
-.tr-inks button::before {
+.tr-dyes button::before,
+.tr-menu__foot i {
   content: '';
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: linear-gradient(90deg, var(--ink) 50%, var(--sig) 50%);
-  box-shadow:
-    0 0 0 2px var(--tr-bg),
-    0 0 0 3px transparent;
-  transition:
-    transform 0.3s var(--tr-ease),
-    box-shadow 0.2s;
+  width: 20px;
+  height: 20px;
+  background:
+    linear-gradient(var(--c) 0 0) 50% 50% / 6px 6px no-repeat,
+    conic-gradient(var(--a) 25%, var(--b) 0 50%, var(--a) 0 75%, var(--b) 0);
+  transition: transform 0.4s var(--tr-ease);
 }
-.tr-inks button:hover::before {
-  transform: rotate(180deg);
+.tr-dyes button:hover::before {
+  transform: rotate(90deg);
 }
-.tr-inks button[aria-pressed='true']::before {
-  box-shadow:
-    0 0 0 2px var(--tr-bg),
-    0 0 0 4px var(--tr-fg);
+.tr-dyes button[aria-pressed='true']::before {
+  outline: 2px solid var(--tr-fg);
+  outline-offset: 3px;
 }
-/* Égaliseur : quatre barres au repos, qui dansent quand le son est allumé */
+
+/* Quatre cordes, qui vibrent quand le son est allumé */
 .tr-sound {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
   width: 44px;
   height: 44px;
+  padding: 10px;
 }
-.tr-sound i {
-  width: 3px;
-  height: 18px;
-  background: currentColor;
-  transform: scaleY(0.18);
-  transition: transform 0.2s;
+.tr-sound path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  transform: translateX(calc(var(--n) * 5.5px - 2px)) scaleX(0.05);
 }
-.tr-sound:hover i {
-  transform: scaleY(0.45);
+.tr-sound:hover path {
+  transform: translateX(calc(var(--n) * 5.5px - 2px)) scaleX(0.6);
 }
-.tr-sound[aria-pressed='true'] i {
-  animation: tr-eq 0.9s ease-in-out infinite alternate;
+.tr-sound[aria-pressed='true'] path {
+  animation: tr-string calc(0.24s + var(--n) * 0.07s) ease-in-out infinite alternate;
 }
-.tr-sound i:nth-of-type(2) {
-  animation-duration: 0.62s !important;
-}
-.tr-sound i:nth-of-type(3) {
-  animation-duration: 0.74s !important;
-}
-.tr-sound i:nth-of-type(4) {
-  animation-duration: 1.1s !important;
-}
-@keyframes tr-eq {
+@keyframes tr-string {
   from {
-    transform: scaleY(0.25);
+    transform: translateX(calc(var(--n) * 5.5px - 2px)) scaleX(-0.9);
   }
   to {
-    transform: scaleY(1);
+    transform: translateX(calc(var(--n) * 5.5px - 2px)) scaleX(0.9);
   }
 }
 .tr-langs {
   display: flex;
-  border: 1px solid var(--tr-line);
 }
 .tr-langs button {
   min-width: 38px;
-  height: 36px;
+  height: 44px;
+  font-size: 16px;
+  opacity: 0.72;
 }
 .tr-langs button[aria-pressed='true'] {
-  background: var(--tr-fg);
-  color: var(--tr-bg);
+  background: linear-gradient(var(--tr-thread) 0 0) 50% 34px / 22px 3px no-repeat;
+  font-weight: 700;
+  opacity: 1;
 }
 .tr-burger {
   display: none;
-  min-width: 72px;
+  min-width: 78px;
   height: 44px;
   background: var(--tr-fg);
   color: var(--tr-bg);
+  font-size: 16px;
+  font-weight: 500;
 }
 
 .tr-menu {
@@ -295,53 +272,47 @@ defineExpose({ close, refresh })
   display: grid;
 }
 .tr-menu nav a {
-  padding-block: 0.06em;
-  font: 900 min(17vw, 13.5svh) / 0.94 var(--tr-display);
-  font-stretch: 60%;
-  text-transform: uppercase;
+  padding-block: 0.12em;
+  font: 800 min(15vw, 12svh) / 1 var(--tr-display);
   white-space: nowrap;
-  animation: tr-rise 0.5s var(--tr-ease) both;
-  animation-delay: calc(var(--n) * 45ms);
-  transition:
-    font-stretch 0.35s var(--tr-ease),
-    color 0.2s;
+  animation: tr-pass 0.6s var(--tr-ease) both;
+  animation-delay: calc(var(--n) * 50ms);
+}
+.tr-menu nav a:nth-child(even) {
+  --from: 40%;
 }
 .tr-menu nav a:hover,
 .tr-menu nav a:focus-visible {
-  color: var(--tr-key-night);
-  font-stretch: 84%;
+  color: var(--tr-gold-text);
 }
-@keyframes tr-rise {
+@keyframes tr-pass {
   from {
     opacity: 0;
-    transform: translateY(40%);
+    transform: translateX(var(--from, -40%));
   }
 }
 .tr-menu__foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 20px;
 }
 .tr-menu__foot button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--tr-line);
+  gap: 10px;
+  min-height: 46px;
 }
 .tr-menu__foot button[aria-pressed='true'] {
-  border-color: var(--tr-fg);
+  font-weight: 700;
 }
-.tr-menu__foot i {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
+.tr-menu__foot button[aria-pressed='true'] i {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1080px) {
   .tr-nav__links,
-  .tr-inks {
+  .tr-dyes {
     display: none;
   }
   .tr-nav__tools {
@@ -351,15 +322,25 @@ defineExpose({ close, refresh })
     display: block;
   }
 }
-@media (max-width: 620px) {
-  .tr-nav__clock {
-    display: none;
-  }
+@media (max-width: 420px) {
   .tr-nav__in {
-    gap: 12px;
+    gap: 8px;
   }
   .tr-nav__tools {
-    gap: 6px;
+    gap: 2px;
+  }
+  .tr-brand {
+    font-size: min(21px, 5.4vw);
+  }
+  .tr-sound {
+    width: 38px;
+    padding-inline: 7px;
+  }
+  .tr-langs button {
+    min-width: 34px;
+  }
+  .tr-burger {
+    min-width: 68px;
   }
 }
 </style>

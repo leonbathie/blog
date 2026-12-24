@@ -528,7 +528,7 @@ const DICT = {
       crt: ['CRT', 'Cathode-ray tube: cyan phosphor, scanlines, character rain and mission terminal.'],
       leontechlab: ['LeonTechLab', 'Retro console: green phosphor screen, ">>" menus, pixel-art lunar banner and cyan titles.'],
       evolution: ['Evolution', "Web time machine: the same page from 1991 to 2050, in each era's browser."],
-      trame: ['Weave', "The blog's text woven into a band: threads, dots and halftones, hanging badges, a hands-on lab and a TV of every form."],
+      trame: ['Weave', 'The blog as woven cloth: one letter at every crossing of threads, one strip per article, dyed deeper as you scroll down.'],
     },
   },
 }

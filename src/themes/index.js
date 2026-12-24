@@ -86,9 +86,9 @@ export const themes = [
     id: 'trame',
     name: 'Trame',
     date: '2026-12',
-    summary: 'Le texte du blog tissé en bande : fils, pastilles et demi-teintes, badges suspendus, labo à manipuler et téléviseur des formes.',
+    summary: 'Le blog tissé : une lettre à chaque croisement de fils, une bande par article, et un tissu qui fonce à mesure qu’on descend.',
     fonts:
-      'https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,900&family=Archivo:wght@400..700&family=Instrument+Serif:ital@1&family=Martian+Mono:wdth,wght@87.5,400..700&display=swap',
+      'https://fonts.googleapis.com/css2?family=Fira+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Iosevka+Charon+Mono&family=Ojuju:wght@700;800&display=swap',
     integratedSwitcher: true,
     load: () => import('./trame/Theme.vue'),
   },

@@ -1,12 +1,14 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
 import { t } from '../text.js'
+import Dip from './Dip.vue'
 import LabGlitch from './LabGlitch.vue'
 import LabPqc from './LabPqc.vue'
 import LabPulaar from './LabPulaar.vue'
 import LabWeibull from './LabWeibull.vue'
+import Title from './Title.vue'
 
-/** Le labo, sur aplat de signal : quatre modèles dessinés en fils et en pastilles */
+/** Le labo : quatre modèles à manipuler, dessinés avec des fils */
 const props = defineProps({ module: { type: String, default: '' } })
 const { go } = inject('trame')
 const MODULES = { pulaar: LabPulaar, weibull: LabWeibull, glitch: LabGlitch, pqc: LabPqc }
@@ -26,29 +28,29 @@ function arrow(event) {
 </script>
 
 <template>
-  <section id="labo" class="tr-sec tr-cross tr-labs" data-tone="signal" data-nav="lab" :aria-label="t('lab.title')">
+  <section id="labo" class="tr-sec tr-labs" data-bath="2" data-nav="lab" :aria-label="t('lab.title')">
+    <Dip into="light" />
     <div class="tr-wrap">
       <header class="tr-grid tr-head">
-        <h2 class="tr-h2">{{ t('lab.title') }}</h2>
-        <div class="tr-labs__say">
-          <p class="tr-voice">{{ t('lab.lead') }}</p>
-          <div ref="tabs" class="tr-seg" role="tablist" :aria-label="t('lab.modules')" @keydown="arrow">
-            <button
-              v-for="id in ids"
-              :id="`tr-tab-${id}`"
-              :key="id"
-              type="button"
-              role="tab"
-              aria-controls="tr-lab-panel"
-              :aria-selected="current === id"
-              :tabindex="current === id ? 0 : -1"
-              @click="open(id)"
-            >
-              {{ t(`lab.tabs.${id}`) }}
-            </button>
-          </div>
-        </div>
+        <Title class="tr-h1" :text="t('lab.title')" />
+        <p class="tr-lead">{{ t('lab.lead') }}</p>
       </header>
+      <div ref="tabs" class="tr-seg tr-labs__tabs" role="tablist" :aria-label="t('lab.modules')" @keydown="arrow">
+        <button
+          v-for="id in ids"
+          :id="`tr-tab-${id}`"
+          :key="id"
+          type="button"
+          role="tab"
+          aria-controls="tr-lab-panel"
+          :data-text="t(`lab.tabs.${id}`)"
+          :aria-selected="current === id"
+          :tabindex="current === id ? 0 : -1"
+          @click="open(id)"
+        >
+          {{ t(`lab.tabs.${id}`) }}
+        </button>
+      </div>
       <div id="tr-lab-panel" role="tabpanel" :aria-labelledby="`tr-tab-${current}`">
         <component :is="MODULES[current]" :key="current" />
       </div>
@@ -57,15 +59,8 @@ function arrow(event) {
 </template>
 
 <style>
-.tr-labs .tr-head {
+.tr-labs__tabs {
   margin-bottom: clamp(32px, 4vw, 60px);
-}
-.tr-labs__say {
-  grid-column: 7 / 13;
-}
-.tr-labs__say .tr-voice {
-  max-width: 40ch;
-  margin-bottom: 24px;
 }
 .tr-lab {
   display: grid;
@@ -74,17 +69,11 @@ function arrow(event) {
 }
 .tr-lab__side {
   display: grid;
-  gap: 18px;
+  gap: 20px;
   align-content: start;
 }
 .tr-lab__side > p {
   max-width: 54ch;
-}
-.tr-lab__title {
-  font: 900 clamp(28px, 3vw, 46px) / 0.92 var(--tr-display);
-  font-stretch: 72%;
-  text-transform: uppercase;
-  text-wrap: balance;
 }
 .tr-lab__main {
   min-width: 0;
@@ -92,10 +81,10 @@ function arrow(event) {
 .tr-lab__canvas {
   display: block;
   width: 100%;
-  height: clamp(280px, 40svh, 420px);
+  height: clamp(300px, 46svh, 460px);
 }
 .tr-lab__canvas.is-drag {
-  cursor: ew-resize;
+  cursor: grab;
   touch-action: pan-y;
 }
 .tr-lab__verdict {
@@ -103,37 +92,38 @@ function arrow(event) {
   align-items: center;
   justify-content: space-between;
   gap: 20px 32px;
-  margin-top: 26px;
+  margin-top: 28px;
 }
 .tr-lab__verdict p {
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 22px;
-}
-.tr-lab__verdict .tr-voice {
-  max-width: 26ch;
+  gap: 8px 20px;
 }
 .tr-lab__verdict .tr-btn {
   flex: none;
 }
-.tr-lab__verdict.is-word {
-  align-items: flex-end;
-}
-.tr-lab__verdict.is-word .tr-voice {
-  flex-basis: 100%;
+.tr-lab__verdict span {
   max-width: 34ch;
+  font-size: 19px;
+  line-height: 1.35;
 }
-.tr-big--word {
-  font-size: clamp(36px, 4.2vw, 62px);
+.tr-lab__value {
+  font: 800 clamp(64px, 7.6vw, 124px) / 0.86 var(--tr-display);
+}
+.tr-lab__value.is-word {
+  flex-basis: 100%;
+  font-size: clamp(36px, 4.2vw, 64px);
+  line-height: 0.96;
 }
 .tr-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--tr-gutter);
-  margin-top: 22px;
-  border-top: 1px solid var(--tr-line);
+  margin-top: 24px;
+  border-top: 2px solid var(--tr-line);
+  font-size: 16px;
 }
 .tr-facts div {
   display: flex;
@@ -147,14 +137,11 @@ function arrow(event) {
   text-align: right;
 }
 @media (max-width: 980px) {
-  .tr-labs__say {
-    grid-column: 1 / -1;
-  }
   .tr-lab {
     grid-template-columns: minmax(0, 1fr);
   }
   .tr-lab__canvas {
-    height: 300px;
+    height: 320px;
   }
 }
 @media (max-width: 620px) {

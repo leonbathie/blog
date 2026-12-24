@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { lang, setLang } from '../../core/i18n.js'
 import { contentIn } from '../../content/index.js'
-import { nbsp } from './loom.js'
+import { nbsp } from './words.js'
 
 /**
  * Textes d'interface de la forme « Trame », en français et en anglais.
@@ -23,45 +23,42 @@ const DICT = {
       menu: 'Menu',
       close: 'Fermer',
       lang: 'Langue',
-      ink: 'Encre',
-      inkOf: 'Encre {x}',
+      dye: 'Bain de teinture',
+      dyeOf: 'Bain {x}',
       sound: 'Son',
     },
-    intro: { time: 'Il est, à Dakar', skip: 'Passer' },
     hero: {
-      form: 'Forme {n}, {x}',
-      count: '{a} articles, {w} mots',
-      latest: 'Dernier article : {d}',
-      lead: 'Cette bande est le texte du blog : un fil, {n}\u00a0mots. Touchez-la pour la lire.',
-      search: 'Chercher un mot dans la bande',
+      lead: 'Ce tissu est le blog : à chaque croisement de fils, une lettre d’un article. Passez la loupe pour lire.',
+      search: 'Chercher un mot dans le tissu',
       sample: 'pulaar',
       hits: '« {q} » : {n} mots, {a} articles',
       hit: '« {q} » : {n} mots, 1 article',
-      none: '« {q} » n’est pas dans la bande',
+      none: '« {q} » n’est pas dans le tissu',
       cta: 'Lire le dernier article',
     },
-    notebook: { title: 'Le laboratoire', code: '+221, l’indicatif du Sénégal' },
-    picture: {
+    intro: {
+      title: 'Le laboratoire',
       control: 'Rufisque / Dakar, vu de la salle de contrôle',
-      controlAlt: 'Un ingénieur à lunettes regarde un globe tourné vers l’Afrique ; Dakar y clignote.',
-      hint: 'Approchez : la trame s’affine',
-      village: 'Le village d’Arcade 221, au coucher du soleil',
-      villageAlt: 'Un village et ses baobabs au coucher du soleil.',
+      controlAlt: 'Tapisserie : un ingénieur à lunettes regarde un globe tourné vers l’Afrique ; Dakar y est marqué d’un fil vif.',
+    },
+    village: {
+      caption: 'Le village d’Arcade 221, tissé au coucher du soleil',
+      alt: 'Tapisserie : un village et ses baobabs au coucher du soleil.',
     },
     research: {
       title: 'Recherche',
-      lead: '{n}\u00a0articles publiés depuis {d}, {m}\u00a0minutes de lecture en tout.',
+      lead: '{n}\u00a0articles depuis {d}, {m}\u00a0minutes de lecture en tout. Plus la bande est longue, plus il y a de mots.',
       filter: 'Filtrer les articles',
       all: 'Tout',
       view: 'Présentation',
-      badges: 'Badges',
-      list: 'Liste',
+      bandes: 'Bandes',
+      liste: 'Liste',
       min: '{n} min',
       none: 'Aucun article dans ce domaine pour l’instant.',
     },
     lab: {
       title: 'Labo',
-      lead: 'Quatre modèles à manipuler. Déplacez un curseur, la trame se recalcule.',
+      lead: 'Quatre modèles à manipuler. Poussez une navette, les fils se recalculent.',
       modules: 'Modules du laboratoire',
       tabs: { pulaar: 'Tokenisation', weibull: 'Fiabilité', glitch: 'Matériel', pqc: 'Post-quantique' },
       pulaar: {
@@ -80,7 +77,7 @@ const DICT = {
       },
       weibull: {
         title: 'Cent machines, combien tournent encore ?',
-        text: 'Chaque pastille est une machine. Sa date de panne suit la loi de Weibull $R(t) = e^{-(t/\\eta)^\\beta}$ réglée ci-dessous.',
+        text: 'Chaque fil est une machine, et le temps descend. Un fil casse à la date de panne, tirée de la loi de Weibull $R(t) = e^{-(t/\\eta)^\\beta}$ réglée ci-dessous.',
         eta: 'Durée de vie $\\eta$',
         beta: 'Facteur d’usure $\\beta$',
         mttr: 'MTTR',
@@ -111,7 +108,7 @@ const DICT = {
       },
       pqc: {
         title: 'Cacher une clé dans le bruit',
-        text: 'Kyber cache le secret dans un réseau de points brouillé par un bruit $\\sigma$. Trop peu de bruit, le réseau se devine ; trop, le message ne se déchiffre plus.',
+        text: 'Kyber cache le secret dans un filet dont chaque nœud est décalé par un bruit $\\sigma$. Trop peu de bruit, le filet se devine ; trop, le message ne se déchiffre plus.',
         n: 'Dimension $n$',
         sigma: 'Bruit $\\sigma$',
         level: 'Niveau NIST {n}, {b} bits',
@@ -120,38 +117,39 @@ const DICT = {
         ok: 'Bruit bien réglé',
         high: 'Échecs de déchiffrement',
         run: 'Tirer une nouvelle clé',
-        secret: 'Secret partagé, simulé',
+        secret: 'Secret partagé (simulé), tissé bit par bit : dessus pour 1, dessous pour 0',
         chart: 'Réseau de points brouillé par un bruit de {s}',
       },
     },
     projects: {
       title: 'Projets',
-      lead: '{m} projets, dont {n} dépôts publics à ouvrir. Chaque étiquette porte un vrai code-barres.',
+      lead: '{m} projets, dont {n} dépôts publics à ouvrir. Le motif de chaque carré est le nom du projet, écrit en binaire du centre vers le bord.',
       systems: 'Systèmes en production et au banc',
       infra: 'Machines',
-      repos: 'Dépôts',
       filter: 'Filtrer les dépôts',
       all: 'Tous',
-      open: 'Voir le code',
-      private: 'Dépôt privé',
+      open: 'voir le code',
+      private: 'dépôt privé',
+      index: 'Tous les dépôts',
+      site: 'voir le site',
     },
-    career: { title: 'Parcours', contact: 'Écrire à {x}', mail: 'Courriel', portrait: 'Photo de profil de {x}, en pastilles' },
-    tv: {
-      title: 'Le même blog, sur {n} chaînes',
+    career: { title: 'Parcours', contact: 'Écrire à {x}', mail: 'Courriel', portrait: 'Image de profil de {x}, tissée : un enfant s’envole au-dessus des collines' },
+    forms: {
+      title: 'Un seul texte, {n} étoffes',
+      lead: 'Le contenu est écrit une fois ; à chaque mise à jour, le blog prend une nouvelle forme. Les anciennes restent ouvertes.',
       list: 'Choisir une forme du blog',
-      channel: 'CH {n}',
       here: 'Vous êtes ici',
-      live: 'À l’antenne',
-      watch: 'Regarder cette forme',
-      random: 'Au hasard',
+      random: 'Une forme au hasard',
       top: 'Haut de page',
     },
     reader: {
       back: 'Toute la recherche',
-      toc: 'Au programme',
+      toc: 'Sommaire',
       by: 'Par {x}',
       progress: 'Avancement de la lecture',
-      try: 'Essayer le modèle',
+      left: 'Encore {n} min de lecture',
+      done: 'Lecture terminée',
+      try: 'Essayer le modèle : {x}',
       cite: 'Citer cet article',
       copy: 'Copier le BibTeX',
       copied: 'BibTeX copié',
@@ -177,45 +175,42 @@ const DICT = {
       menu: 'Menu',
       close: 'Close',
       lang: 'Language',
-      ink: 'Ink',
-      inkOf: '{x} ink',
+      dye: 'Dye bath',
+      dyeOf: '{x} bath',
       sound: 'Sound',
     },
-    intro: { time: 'The time in Dakar', skip: 'Skip' },
     hero: {
-      form: 'Form {n}, {x}',
-      count: '{a} articles, {w} words',
-      latest: 'Latest article: {d}',
-      lead: 'This band is the text of the blog: one thread, {n}\u00a0words. Touch it to read.',
-      search: 'Find a word in the band',
+      lead: 'This cloth is the blog: at every crossing of threads, one letter of an article. Move the lens to read.',
+      search: 'Find a word in the cloth',
       sample: 'pulaar',
       hits: '“{q}”: {n} words, {a} articles',
       hit: '“{q}”: {n} words, 1 article',
-      none: '“{q}” is not in the band',
+      none: '“{q}” is not in the cloth',
       cta: 'Read the latest article',
     },
-    notebook: { title: 'The laboratory', code: '+221, the dialling code of Senegal' },
-    picture: {
+    intro: {
+      title: 'The laboratory',
       control: 'Rufisque / Dakar, seen from the control room',
-      controlAlt: 'An engineer with glasses looks at a globe turned towards Africa, with Dakar blinking.',
-      hint: 'Come closer: the screen gets finer',
-      village: 'The village from Arcade 221, at sunset',
-      villageAlt: 'A village and its baobabs at sunset.',
+      controlAlt: 'Tapestry: an engineer with glasses looks at a globe turned towards Africa, with Dakar marked by a bright thread.',
+    },
+    village: {
+      caption: 'The village from Arcade 221, woven at sunset',
+      alt: 'Tapestry: a village and its baobabs at sunset.',
     },
     research: {
       title: 'Research',
-      lead: '{n}\u00a0articles published since {d}, {m}\u00a0minutes of reading in all.',
+      lead: '{n}\u00a0articles since {d}, {m}\u00a0minutes of reading in all. The longer the strip, the more words.',
       filter: 'Filter articles',
       all: 'All',
       view: 'Layout',
-      badges: 'Badges',
-      list: 'List',
+      bandes: 'Strips',
+      liste: 'List',
       min: '{n} min',
       none: 'No article in this field yet.',
     },
     lab: {
       title: 'Lab',
-      lead: 'Four models to play with. Move a slider and the dots are recomputed.',
+      lead: 'Four models to play with. Push a shuttle and the threads are recomputed.',
       modules: 'Lab modules',
       tabs: { pulaar: 'Tokenization', weibull: 'Reliability', glitch: 'Hardware', pqc: 'Post-quantum' },
       pulaar: {
@@ -234,7 +229,7 @@ const DICT = {
       },
       weibull: {
         title: 'A hundred machines, how many still run?',
-        text: 'Each dot is a machine. Its failure date follows the Weibull law $R(t) = e^{-(t/\\eta)^\\beta}$ set below.',
+        text: 'Each thread is a machine, and time runs down. A thread breaks on its failure date, drawn from the Weibull law $R(t) = e^{-(t/\\eta)^\\beta}$ set below.',
         eta: 'Lifetime $\\eta$',
         beta: 'Wear factor $\\beta$',
         mttr: 'MTTR',
@@ -265,7 +260,7 @@ const DICT = {
       },
       pqc: {
         title: 'Hiding a key in the noise',
-        text: 'Kyber hides the secret in a lattice of points blurred by a noise $\\sigma$. Too little noise and the lattice can be guessed; too much and the message no longer decrypts.',
+        text: 'Kyber hides the secret in a net whose every knot is shifted by a noise $\\sigma$. Too little noise and the net can be guessed; too much and the message no longer decrypts.',
         n: 'Dimension $n$',
         sigma: 'Noise $\\sigma$',
         level: 'NIST level {n}, {b} bits',
@@ -274,38 +269,39 @@ const DICT = {
         ok: 'Noise well set',
         high: 'Decryption failures',
         run: 'Draw a new key',
-        secret: 'Shared secret, simulated',
+        secret: 'Shared secret (simulated), woven bit by bit: over for 1, under for 0',
         chart: 'Lattice of points blurred by a noise of {s}',
       },
     },
     projects: {
       title: 'Projects',
-      lead: '{m} projects, {n} of them public repositories to open. Every label carries a real barcode.',
+      lead: '{m} projects, {n} of them public repositories to open. The pattern on each square is the name of the project, written in binary from the centre outwards.',
       systems: 'Systems in production and on the bench',
       infra: 'Machines',
-      repos: 'Repositories',
       filter: 'Filter repositories',
       all: 'All',
-      open: 'See the code',
-      private: 'Private repository',
+      open: 'see the code',
+      private: 'private repository',
+      index: 'All repositories',
+      site: 'see the site',
     },
-    career: { title: 'Career', contact: 'Write to {x}', mail: 'Email', portrait: 'Profile picture of {x}, in dots' },
-    tv: {
-      title: 'The same blog, on {n} channels',
+    career: { title: 'Career', contact: 'Write to {x}', mail: 'Email', portrait: 'Profile picture of {x}, woven: a child flying over the hills' },
+    forms: {
+      title: 'One text, {n} cloths',
+      lead: 'The content is written once; at every update, the blog takes a new form. The older ones stay open.',
       list: 'Choose a form of the blog',
-      channel: 'CH {n}',
       here: 'You are here',
-      live: 'On air',
-      watch: 'Watch this form',
       random: 'Surprise me',
       top: 'Back to top',
     },
     reader: {
       back: 'All research',
-      toc: 'On the programme',
+      toc: 'Contents',
       by: 'By {x}',
       progress: 'Reading progress',
-      try: 'Try the model',
+      left: '{n} min of reading left',
+      done: 'End of the article',
+      try: 'Try the model: {x}',
       cite: 'Cite this article',
       copy: 'Copy BibTeX',
       copied: 'BibTeX copied',
@@ -332,9 +328,16 @@ export function t(key, vars = {}) {
 
 const locale = () => (lang.value === 'en' ? 'en-GB' : 'fr-FR')
 
+const formats = new Map()
+/** Formateur de nombres ou de dates, gardé d'un appel à l'autre : en créer un est lent */
+function format(Kind, options) {
+  const key = locale() + Object.values(options)
+  if (!formats.has(key)) formats.set(key, new Kind(locale(), options))
+  return formats.get(key)
+}
+
 /** Nombre à la typographie de la langue : 1 432 ou 1,432 */
-export const num = (value, digits = 0) =>
-  Number(value).toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
+export const num = (value, digits = 0) => format(Intl.NumberFormat, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
 
 /** Pourcentage : « 63 % » ou "63%" */
 export const pct = (value, digits = 0) => (lang.value === 'en' ? `${num(value, digits)}%` : `${num(value, digits)}\u00a0%`)
@@ -350,19 +353,15 @@ export function figure(value) {
 export function month(date = '', style = 'long') {
   const [year, m] = String(date).split('-').map(Number)
   if (!m) return String(year || '')
-  return new Date(year, m - 1, 1).toLocaleDateString(locale(), { month: style, year: 'numeric' })
+  return format(Intl.DateTimeFormat, { month: style, year: 'numeric' }).format(new Date(year, m - 1, 1))
 }
 
-/** Durée en minutes → « 04:12 » */
-export function clock(minutes) {
-  const seconds = Math.max(0, Math.round(minutes * 60))
-  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+const COUNTS = {
+  fr: ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'],
+  en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'],
 }
-
-export const pad3 = (n) => String(n).padStart(3, '0')
-
-/** Heure de Dakar (UTC toute l'année), « 09:41:07 » */
-export const dakarTime = (date = new Date()) => date.toISOString().slice(11, 19)
+/** Petit nombre en toutes lettres, au féminin en français */
+export const count = (n) => COUNTS[lang.value][n] ?? num(n)
 
 export const content = computed(() => contentIn(lang.value))
 export { lang, setLang }

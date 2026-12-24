@@ -1,324 +1,300 @@
 <script setup>
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
 import { readPref, writePref } from '../../../core/prefs.js'
+import { useCanvas } from '../canvas.js'
+import { STRIP, inked, strand } from '../draft.js'
+import { wordsOf } from '../words.js'
 import { clamp, noise, onScroll, still } from '../motion.js'
-import { tick } from '../sound.js'
+import { pluck } from '../sound.js'
 import { content, month, t, typeset } from '../text.js'
-import Badge from './Badge.vue'
-import Band from './Band.vue'
+import Dip from './Dip.vue'
 import Go from './Go.vue'
+import Patch from './Patch.vue'
+import Title from './Title.vue'
 
 /**
- * Les articles, accrochés à un rail comme des badges de conférence. La section reste en
- * place pendant qu'on descend et le rail défile ; chaque badge est un vrai pendule.
- * Sur petit écran ou en mouvement réduit, le rail se fait défiler au doigt.
+ * Les articles sont des bandes qui pendent d'une même barre. Chacune garde le motif qu'elle a
+ * dans l'étoffe de l'accueil, et sa longueur suit le nombre de mots du texte.
  */
 const { filter } = inject('trame')
 const VIEW = 'trame:recherche'
-const view = ref(readPref(VIEW, 'badges') === 'liste' ? 'liste' : 'badges')
+const view = ref(readPref(VIEW, 'bandes') === 'liste' ? 'liste' : 'bandes')
 function show(id) {
   view.value = id
   writePref(VIEW, id)
 }
 const all = computed(() => content.value.articles)
 const list = computed(() => all.value.filter((a) => !filter.value || a.category === filter.value))
-const serial = (article) => all.value.length - all.value.indexOf(article)
 const minutes = computed(() => all.value.reduce((n, a) => n + a.readTime, 0))
 const domain = (id) => content.value.categories.find((c) => c.id === id)?.label
 
-/* ---------- Rail ---------- */
+/* ---------- Bandes ---------- */
+const canvas = ref(null)
 const rack = ref(null)
-const pin = ref(null)
-const track = ref(null)
-const compact = window.matchMedia('(max-width: 860px), (max-height: 680px)')
-const small = ref(compact.matches)
-const resize = (event) => (small.value = event.matches)
-const pinned = computed(() => view.value === 'badges' && !small.value && !still.value)
-const travel = ref(0)
+const FRINGE = 7 // rangs
+const MARGIN = 40 // la toile dépasse de chaque côté : une bande qui se balance n'est jamais coupée
+const single = window.matchMedia('(max-width: 1020px)') // une bande par ligne
+/** Pixels par fil : moins quand les colonnes se resserrent, pour que les bandes ne se touchent pas (même calcul en CSS) */
+const threadOf = ({ w }) => (single.matches ? 4.7 : clamp(((w - MARGIN * 2) / Math.max(5, list.value.length) - 22) / STRIP, 3, 4.7))
+const longest = computed(() => Math.max(...all.value.map((a) => wordsOf(a).length)))
+const rowsOf = (article) => 44 + Math.round((66 * wordsOf(article).length) / longest.value)
 
-let pendants = []
-let raf = 0
-let last = 0
-let visible = false
-let before = { x: 0, v: 0 }
-
-function measure() {
-  if (!track.value) return
-  travel.value = pinned.value ? Math.max(0, track.value.scrollWidth - pin.value.clientWidth) : 0
-  const els = [...track.value.querySelectorAll('.tr-pendant')]
-  pendants = els.map((el, i) => ({ el, rest: (noise(i * 13 + 2) - 0.5) * 0.075, a: pendants[i]?.a ?? 0, v: pendants[i]?.v ?? 0 }))
-  if (still.value) for (const p of pendants) p.el.style.rotate = `${p.rest}rad`
-  wake()
-}
-const offset = () => (pinned.value ? clamp(-rack.value.getBoundingClientRect().top, 0, travel.value) : (pin.value?.scrollLeft ?? 0))
-
-function swing(now) {
-  raf = 0
-  if (!track.value) return
-  const dt = last ? clamp((now - last) / 1000, 0.004, 0.034) : 0.016
-  last = now
-  const x = offset()
-  if (pinned.value) track.value.style.transform = `translate3d(${-x}px, 0, 0)`
-  if (still.value) return
-  const v = clamp((x - before.x) / dt, -2600, 2600)
-  const push = clamp((v - before.v) / dt, -16000, 16000) * 0.0017
-  before = { x, v }
-  pendants.forEach((p, i) => {
-    const pull = -40 * (p.a - p.rest) - 2.7 * p.v - push * (0.85 + noise(i) * 0.3) + Math.sin(now * 0.0011 + i * 1.9) * 0.34
-    p.v += pull * dt
-    p.a = clamp(p.a + p.v * dt, -0.5, 0.5)
-    p.el.style.rotate = `${p.a.toFixed(4)}rad`
+/** Par article : la carte, sa place (x, y), son balancement (angle, vitesse) et le survol (k) */
+const strips = new Map()
+let ready = false
+function hang() {
+  if (!ready) return
+  const items = [...rack.value.children]
+  strips.forEach((s) => (s.on = false))
+  list.value.forEach((article, i) => {
+    const item = items[i]
+    if (!item) return
+    const key = `${article.slug}:${article.title}`
+    if (!strips.has(key)) {
+      const n = all.value.indexOf(article)
+      strips.set(key, { article, card: strand(article, n, rowsOf(article)), x: item.offsetLeft, y: item.offsetTop, a: 0, v: (noise(n * 9) - 0.5) * 26, k: 0, woven: 0, delay: i * 0.09 })
+    }
+    Object.assign(strips.get(key), { on: true, i, tx: item.offsetLeft, ty: item.offsetTop })
   })
-  if (visible) raf = requestAnimationFrame(swing)
-  else last = 0
-}
-function wake() {
-  if (!raf && visible) raf = requestAnimationFrame(swing)
-}
-function nudge(event, i) {
-  if (still.value || event.pointerType === 'touch' || !pendants[i]) return
-  pendants[i].v -= clamp(event.movementX * 0.16, -2.6, 2.6) || 0.8
-  tick(900)
-}
-/** Un badge atteint au clavier doit être à l'écran : on fait avancer le rail jusqu'à lui */
-function reveal(event) {
-  if (!pinned.value || !event.target.matches(':focus-visible')) return
-  const item = event.target.closest('li')
-  const x = clamp(item.offsetLeft + item.offsetWidth / 2 - pin.value.clientWidth / 2, 0, travel.value)
-  window.scrollTo(0, rack.value.getBoundingClientRect().top + window.scrollY + x)
+  bars.wake()
 }
 
-let observer = null
-let sizes = null
-onScroll(wake)
-onMounted(() => {
-  compact.addEventListener('change', resize)
-  observer = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting
-    wake()
-  })
-  observer.observe(rack.value)
-  sizes = new ResizeObserver(measure)
-  sizes.observe(rack.value)
-  measure()
+let gust = 0
+let near = -1
+function draw(cloth, { w, dpr, now, dt, still: frozen }) {
+  if (!ready) return false
+  const pitch = threadOf({ w }) * dpr
+  gust *= Math.exp(-dt * 3)
+  for (const s of strips.values()) {
+    if (!s.on) continue
+    const ease = frozen ? 1 : Math.min(1, dt * 7)
+    s.x += (s.tx - s.x) * ease
+    s.y += (s.ty - s.y) * ease
+    s.k += ((near === s.i ? 1 : 0) - s.k) * ease
+    s.delay -= dt
+    if (frozen) s.woven = 1
+    else if (s.delay < 0) s.woven = Math.min(1, s.woven + dt / 1.5)
+    if (!frozen) {
+      s.v += (-26 * s.a - 1.9 * s.v + gust * (0.7 + 0.6 * noise(s.i * 7)) + Math.sin(now * 0.0009 + s.i * 1.7) * 7) * dt
+      s.a = clamp(s.a + s.v * dt, -9, 9)
+    }
+    cloth.setCells(s.card)
+    cloth.draw({
+      box: [(MARGIN + s.x) * dpr - 9 * pitch, s.y * dpr, (STRIP + 18) * pitch, (s.card.rows + FRINGE + 1) * pitch],
+      thread: pitch,
+      focus: [(MARGIN + s.x) * dpr, s.y * dpr],
+      origin: [0, 0],
+      mesh: 12,
+      fold: frozen ? 0.15 : 0.32 + s.k * 0.4,
+      sway: s.a * 0.75,
+      time: frozen ? 3 : now / 1000 + s.i * 2.3,
+      woven: s.woven < 1 ? s.woven * s.card.rows : 1e6,
+      fringe: FRINGE,
+    })
+  }
+  return true
+}
+const bars = useCanvas(canvas, draw, { cloth: true, maxDpr: 1.75, margin: '0px', resized: hang, every: () => (Math.abs(gust) > 1 || near >= 0 ? 0 : 33) })
+
+let before = 0
+onScroll((y) => {
+  gust = clamp(gust + (y - before) * 0.05, -46, 46)
+  before = y
+  bars.wake()
 })
-onBeforeUnmount(() => {
-  cancelAnimationFrame(raf)
-  observer?.disconnect()
-  sizes?.disconnect()
-  compact.removeEventListener('change', resize)
-})
-watch([list, pinned, view], async () => {
+/** Le pointeur pousse la bande qu'il traverse */
+function brush(event, i) {
+  if (event.type === 'pointerleave') return (near = -1)
+  if (near !== i) pluck(i * 3 + 2)
+  near = i
+  const s = [...strips.values()].find((one) => one.on && one.i === i)
+  if (s && !still.value) s.v -= clamp(event.movementX * 0.9, -14, 14)
+  bars.wake()
+}
+watch([list, view], async () => {
+  near = -1
   await nextTick()
-  if (track.value && !pinned.value) track.value.style.transform = ''
-  measure()
+  bars.refit()
 })
-// Filtrer raccourcit le rail : on repart du premier badge si l'on était déjà engagé dedans.
-watch([filter, view], async () => {
-  await nextTick()
-  const top = rack.value.getBoundingClientRect().top
-  if (top < 0) window.scrollTo(0, top + window.scrollY)
-  if (pin.value) pin.value.scrollLeft = 0
+onMounted(async () => {
+  await inked()
+  ready = true
+  bars.refit()
 })
 </script>
 
 <template>
-  <section id="recherche" class="tr-research" data-tone="paper" data-nav="research" :aria-label="t('research.title')">
-    <div ref="rack" class="tr-rack" :class="{ 'is-pinned': pinned }" :style="{ '--travel': `${travel}px` }">
-      <div class="tr-rack__in">
-        <div class="tr-wrap">
-          <header class="tr-research__head">
-            <div class="tr-grid">
-              <h2 class="tr-h2">{{ t('research.title') }}</h2>
-              <p class="tr-voice">{{ t('research.lead', { n: all.length, d: month(all.at(-1).date), m: minutes }) }}</p>
-            </div>
-            <div class="tr-research__tools">
-              <div class="tr-seg" role="group" :aria-label="t('research.filter')">
-                <button type="button" :aria-pressed="!filter" @click="filter = ''">{{ t('research.all') }}</button>
-                <button v-for="c in content.categories" :key="c.id" type="button" :aria-pressed="filter === c.id" @click="filter = c.id">
-                  {{ c.label }}
-                </button>
-              </div>
-              <div class="tr-seg" role="group" :aria-label="t('research.view')">
-                <button type="button" :aria-pressed="view === 'badges'" @click="show('badges')">{{ t('research.badges') }}</button>
-                <button type="button" :aria-pressed="view === 'liste'" @click="show('liste')">{{ t('research.list') }}</button>
-              </div>
-            </div>
-          </header>
+  <section id="recherche" class="tr-sec tr-research" data-bath="1" data-nav="research" :aria-label="t('research.title')">
+    <Dip into="pale" />
+    <div class="tr-wrap">
+      <header class="tr-grid tr-head">
+        <Title class="tr-h1" :text="t('research.title')" />
+        <p class="tr-lead">{{ t('research.lead', { n: all.length, d: month(all.at(-1).date), m: minutes }) }}</p>
+      </header>
+      <div class="tr-research__tools">
+        <div class="tr-seg" role="group" :aria-label="t('research.filter')">
+          <button type="button" :data-text="t('research.all')" :aria-pressed="!filter" @click="filter = ''">{{ t('research.all') }}</button>
+          <button v-for="c in content.categories" :key="c.id" type="button" :data-text="c.label" :aria-pressed="filter === c.id" @click="filter = c.id">
+            {{ c.label }}
+          </button>
         </div>
-
-        <div v-if="view === 'badges'" ref="pin" class="tr-rack__pin no-scrollbar" @scroll.passive="wake" @focusin="reveal">
-          <ul ref="track" class="tr-rack__track">
-            <li v-for="(a, i) in list" :key="a.slug" :style="{ '--drop': `${70 + Math.round(noise(i * 17 + 4) * 58)}px` }">
-              <div class="tr-pendant" @pointerenter="nudge($event, i)">
-                <span class="tr-strap" aria-hidden="true">LeonTechLab · {{ a.id }} · LeonTechLab</span>
-                <svg class="tr-clip" viewBox="0 0 36 44" aria-hidden="true">
-                  <path d="M3 0h30v11H3z" fill="#8d929b" />
-                  <path d="M3 0h30v3H3z" fill="#c9ccd2" />
-                  <path d="M14 11h8v7h-8z" fill="#5c6067" />
-                  <path d="M10 18h16v5a8 8 0 0 1-2 5v10a6 6 0 0 1-12 0V28a8 8 0 0 1-2-5z" fill="#a9adb5" />
-                  <path d="M15 24h6v13a3 3 0 0 1-6 0z" fill="#0b0c0e" />
-                  <path d="M10 18h16v2H10z" fill="#e4e6ea" />
-                </svg>
-                <Badge :article="a" :serial="serial(a)" />
-              </div>
-            </li>
-          </ul>
+        <div class="tr-seg" role="group" :aria-label="t('research.view')">
+          <button v-for="id in ['bandes', 'liste']" :key="id" type="button" :data-text="t(`research.${id}`)" :aria-pressed="view === id" @click="show(id)">
+            {{ t(`research.${id}`) }}
+          </button>
         </div>
-
-        <div v-else class="tr-wrap">
-          <ol class="tr-list">
-            <li v-for="a in list" :key="a.slug">
-              <Go :to="{ name: 'article', params: { slug: a.slug } }">
-                <span class="tr-label tr-soft">{{ month(a.date) }}</span>
-                <span class="tr-list__title">{{ typeset(a.title) }}</span>
-                <span class="tr-list__band"><Band :articles="[a]" :pitch="4.6" /></span>
-                <span class="tr-label tr-soft">{{ domain(a.category) }}<br />{{ t('research.min', { n: a.readTime }) }}</span>
-              </Go>
-            </li>
-          </ol>
-        </div>
-        <p v-if="!list.length" class="tr-wrap tr-voice">{{ t('research.none') }}</p>
       </div>
+
+      <div v-show="view === 'bandes'" class="tr-rack">
+        <canvas ref="canvas" aria-hidden="true" />
+        <ol ref="rack" :style="{ '--n': list.length }">
+          <li v-for="(a, i) in list" :key="a.slug" :style="{ '--rows': rowsOf(a) + FRINGE }">
+            <Go :to="{ name: 'article', params: { slug: a.slug } }" @pointerenter="brush($event, i)" @pointermove="brush($event, i)" @pointerleave="brush($event, i)">
+              <span class="tr-rack__title">{{ typeset(a.title) }}</span>
+              <span class="tr-small tr-soft">{{ month(a.date) }}<br />{{ t('research.min', { n: a.readTime }) }}</span>
+            </Go>
+          </li>
+        </ol>
+      </div>
+
+      <ol v-if="view === 'liste'" class="tr-list">
+        <li v-for="a in list" :key="a.slug">
+          <Go :to="{ name: 'article', params: { slug: a.slug } }">
+            <Patch kind="strand" :article="a" :way="all.indexOf(a)" />
+            <span class="tr-list__title">{{ typeset(a.title) }}</span>
+            <span>{{ typeset(a.abstract) }}</span>
+            <span class="tr-small tr-soft">{{ month(a.date) }}<br />{{ domain(a.category) }}<br />{{ t('research.min', { n: a.readTime }) }}</span>
+          </Go>
+        </li>
+      </ol>
+      <p v-if="!list.length" class="tr-lead">{{ t('research.none') }}</p>
     </div>
   </section>
 </template>
 
 <style>
-.tr-research {
-  --bw: clamp(204px, 31.5svh, 304px);
-}
-.tr-rack__in {
-  padding-top: calc(var(--tr-bar) + clamp(28px, 5svh, 56px));
-  overflow: clip;
-}
-.tr-rack.is-pinned {
-  height: calc(100svh + var(--travel));
-}
-.tr-rack.is-pinned .tr-rack__in {
-  position: sticky;
-  top: 0;
-  height: 100svh;
-}
-.tr-research__head {
-  display: grid;
-  gap: clamp(16px, 2.6svh, 28px);
-  margin-bottom: clamp(18px, 2.8svh, 30px);
-}
-.tr-research__head .tr-h2 {
-  grid-column: 1 / 7;
-}
-.tr-research__head .tr-voice {
-  grid-column: 7 / 13;
-  max-width: 44ch;
-}
 .tr-research__tools {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px 20px;
+  gap: 14px 32px;
+  margin-bottom: 44px;
 }
 
-.tr-rack__pin {
+/* La barre, et ce qui pend */
+.tr-rack {
+  container-type: inline-size;
   position: relative;
+  border-top: 12px solid var(--tr-deep);
 }
-.tr-rack__pin::before {
-  content: '';
+.tr-rack canvas {
   position: absolute;
-  z-index: 1;
-  inset: 0 0 auto;
-  height: 3px;
-  background: var(--tr-night);
-}
-.tr-rack:not(.is-pinned) .tr-rack__pin {
-  overflow: auto clip;
-  scroll-snap-type: x proximity;
-  padding-bottom: 56px;
-}
-.tr-rack__track {
-  display: flex;
-  gap: clamp(28px, 3.6vw, 60px);
-  width: max-content;
-  padding-inline: max(var(--tr-side), calc((100vw - var(--tr-max)) / 2 + var(--tr-side)));
-  will-change: transform;
-}
-.tr-rack__track li {
-  flex: none;
-  scroll-snap-align: center;
-}
-.tr-pendant {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transform-origin: 50% 0;
-}
-.tr-strap {
-  width: 28px;
-  height: var(--drop);
-  padding-top: 9px;
-  overflow: hidden;
-  background: var(--tr-key);
-  color: #fff;
-  font: 700 10px/28px var(--tr-mono);
-  font-stretch: 87.5%;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  writing-mode: vertical-rl;
-}
-.tr-clip {
-  position: relative;
-  z-index: 1;
-  width: 36px;
-  height: 44px;
-  margin-bottom: -22px;
-}
-
-.tr-list {
-  padding-bottom: var(--tr-pad);
-}
-.tr-list a {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 6fr) minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--tr-gutter);
-  align-items: center;
-  padding-block: 18px;
-  border-top: 1px solid var(--tr-line);
-  transition: color 0.2s;
-}
-.tr-list li:last-child a {
-  border-bottom: 1px solid var(--tr-line);
-}
-.tr-list a:hover {
-  color: var(--tr-accent);
-}
-.tr-list__title {
-  font: 900 clamp(18px, 1.7vw, 25px) / 1 var(--tr-display);
-  font-stretch: 72%;
-  text-transform: uppercase;
-  text-wrap: balance;
-}
-.tr-list__band {
-  height: 44px;
-}
-.tr-list__band .tr-band {
+  inset: 0 -40px auto;
+  width: calc(100% + 80px);
+  height: 100%;
   pointer-events: none;
 }
+.tr-rack ol {
+  /* Largeur d'un fil : voir threadOf() */
+  --thread: clamp(3px, (100cqw / max(5, var(--n)) - 22px) / 29, 4.7px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(max(5, var(--n)), minmax(0, 1fr));
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+.tr-rack li {
+  --drop: calc(var(--rows) * var(--thread));
+  min-width: 0;
+}
+.tr-rack a {
+  display: block;
+  padding: calc(var(--drop) + 14px) 14px 24px 0;
+}
+.tr-rack__title {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.28;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  text-decoration: underline transparent 3px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.2s;
+}
+.tr-rack a:hover .tr-rack__title,
+.tr-rack a:focus-visible .tr-rack__title {
+  text-decoration-color: var(--tr-gold);
+}
 
-@media (max-width: 860px) {
-  .tr-research {
-    --bw: min(74vw, 290px);
-  }
-  .tr-research__head .tr-h2,
-  .tr-research__head .tr-voice {
-    grid-column: 1 / -1;
-  }
-  .tr-research__head .tr-voice {
-    margin-top: 16px;
+.tr-list a {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 5fr) minmax(0, 6fr) minmax(0, 2fr);
+  gap: 8px calc(var(--tr-gutter) * 1.25);
+  align-items: start;
+  padding-block: 20px;
+  border-top: 2px solid var(--tr-line);
+  line-height: 1.45;
+}
+.tr-list li:last-child a {
+  border-bottom: 2px solid var(--tr-line);
+}
+.tr-list canvas {
+  width: 116px;
+  height: 118px;
+}
+.tr-list__title {
+  font-size: clamp(19px, 1.5vw, 23px);
+  font-weight: 700;
+  line-height: 1.24;
+  text-wrap: balance;
+  text-decoration: underline transparent 3px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.2s;
+}
+.tr-list a:hover .tr-list__title,
+.tr-list a:focus-visible .tr-list__title {
+  text-decoration-color: var(--tr-gold);
+}
+
+@media (max-width: 1180px) {
+  .tr-rack__title {
+    font-size: 15px;
   }
   .tr-list a {
-    grid-template-columns: 1fr;
-    gap: 10px;
+    grid-template-columns: 116px minmax(0, 1fr);
+  }
+  .tr-list a > :not(canvas) {
+    grid-column: 2;
+  }
+  .tr-list canvas {
+    grid-row: 1 / 4;
+  }
+}
+/* Écran étroit : une bande par ligne, le texte à côté */
+@media (max-width: 1020px) {
+  .tr-rack ol {
+    --thread: 4.7px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .tr-rack a {
+    min-height: calc(var(--drop) + 8px);
+    padding: 20px 0 0 calc(var(--thread) * 29 + 24px);
+  }
+  .tr-rack__title {
+    font-size: 19px;
+  }
+}
+@media (max-width: 520px) {
+  .tr-list a {
+    grid-template-columns: 72px minmax(0, 1fr);
+    column-gap: 16px;
+  }
+  .tr-list canvas {
+    width: 72px;
+    height: 118px;
   }
 }
 </style>

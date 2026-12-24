@@ -3,30 +3,29 @@ import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref,
 import { useRoute, useRouter } from 'vue-router'
 // Le socle d'abord : le style de chaque composant vient ensuite le préciser.
 import './theme.css'
-import controlTall from './img/control-tall.webp'
-import controlWide from './img/control-wide.webp'
+import { dyeVars } from './dyes.js'
 import village from './img/village.webp'
-import { inkVars } from './inks.js'
-import { still } from './motion.js'
+import { warm } from './swatch.js'
+import { warmUp } from './canvas.js'
 import { content, lang, t } from './text.js'
 import Career from './components/Career.vue'
-import Flock from './components/Flock.vue'
+import Forms from './components/Forms.vue'
 import Go from './components/Go.vue'
 import Hero from './components/Hero.vue'
+import Intro from './components/Intro.vue'
 import Lab from './components/Lab.vue'
 import Nav from './components/Nav.vue'
-import Notebook from './components/Notebook.vue'
-import Picture from './components/Picture.vue'
 import Projects from './components/Projects.vue'
 import Reader from './components/Reader.vue'
 import Research from './components/Research.vue'
-import Television from './components/Television.vue'
+import Tapestry from './components/Tapestry.vue'
 import Veil from './components/Veil.vue'
 
 /*
  * Forme 8, « Trame ».
- * Le texte des articles devient une bande de fils, les fils deviennent des pastilles,
- * les pastilles deviennent des chiffres, des images, des machines ou un écran.
+ * « Texte » et « tissu » sont le même mot latin. Ici le blog est une étoffe : une bande par
+ * article, comme sur les métiers d'Afrique de l'Ouest, et une lettre à chaque croisement de fils.
+ * Plus on descend dans la page, plus elle a été trempée dans la teinture.
  *
  * L'accueil est une seule longue page : #/recherche, #/labo, #/projets et #/parcours
  * mènent à leur section, derrière un voile. #/recherche/<article> ouvre la lecture.
@@ -43,8 +42,6 @@ function say(text) {
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => (toast.show = false), 2600)
 }
-/** Relais entre la bande, l'envol et les chiffres ; rien de réactif, tout se lit image par image */
-const stage = { band: null, digits: null, away: () => false, landed: () => true }
 /** Domaine choisi dans la section Recherche */
 const filter = ref('')
 
@@ -58,6 +55,20 @@ const ANCHORS = { articles: 'recherche', lab: 'labo', arena: 'labo', projects: '
 const anchorOf = (s) => (s.name === 'home' ? s.hash.slice(1) : ANCHORS[s.name])
 const LABELS = { articles: 'nav.research', lab: 'nav.lab', arena: 'nav.lab', projects: 'nav.projects', about: 'nav.career' }
 const labelOf = (s) => (s.name === 'article' ? '' : s.hash === '#formes' ? t('nav.forms') : t(LABELS[s.name] ?? 'nav.home'))
+
+/* ---------- Montage : l'accueil d'abord, puis une section par image, pour ne pas faire attendre ---------- */
+const LAST = 6
+const stage = ref(shown.value.name === 'home' && !shown.value.hash ? 0 : LAST)
+let growing = 0
+function grow() {
+  if (stage.value >= LAST) return
+  growing = requestAnimationFrame(() =>
+    setTimeout(() => {
+      stage.value++
+      grow()
+    }),
+  )
+}
 
 const veil = ref(null)
 const nav = ref(null)
@@ -78,6 +89,7 @@ async function travel(options = {}) {
   await veil.value?.cover(labelOf(next))
   if (ticket !== turn) return
   shown.value = next
+  stage.value = LAST
   await nextTick()
   place(next, options)
   nav.value?.refresh()
@@ -92,7 +104,7 @@ function go(to, options = {}) {
   wanted = options
   return router.push(to)
 }
-provide('trame', { go, say, stage, filter })
+provide('trame', { go, say, filter })
 
 /* ---------- Précédent / Suivant : chaque page garde son défilement ---------- */
 const spots = new Map()
@@ -122,20 +134,6 @@ watch(
   },
 )
 
-/* ---------- Ouverture : l'heure de Dakar, une fois par visite, sur l'accueil seulement ---------- */
-const INTRO = 'trame:ouverture'
-function firstVisit() {
-  if (still.value || shown.value.name !== 'home' || shown.value.hash || window.scrollY > 0) return false
-  try {
-    if (window.sessionStorage.getItem(INTRO)) return false
-    window.sessionStorage.setItem(INTRO, '1')
-    return true
-  } catch {
-    return false
-  }
-}
-const intro = ref(firstVisit())
-
 /* ---------- Onglet et langue du document ---------- */
 watch(
   [lang, shown],
@@ -147,8 +145,15 @@ watch(
   { immediate: true },
 )
 
+let later = 0
 onMounted(async () => {
   window.history.scrollRestoration = 'manual'
+  grow()
+  // Une fois l'étoffe de l'accueil tissée
+  later = setTimeout(() => {
+    warm()
+    warmUp()
+  }, 2800)
   await nextTick()
   if (shown.value.name === 'home' && !shown.value.hash) return
   place(shown.value)
@@ -160,6 +165,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   turn++
   clearTimeout(toastTimer)
+  clearTimeout(later)
+  cancelAnimationFrame(growing)
   stopBefore()
   stopAfter()
   window.history.scrollRestoration = 'auto'
@@ -169,43 +176,32 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="theme-trame" :style="inkVars">
+  <div class="theme-trame" :style="dyeVars">
     <a class="tr-skip tr-btn" href="#tr-main" @click.prevent="$refs.main.focus()">{{ t('skip') }}</a>
     <Nav ref="nav" :reading="reading" />
 
     <main id="tr-main" ref="main" tabindex="-1">
       <template v-if="!reading">
         <Hero />
-        <Notebook />
-        <Picture
-          :wide="controlWide"
-          :tall="controlTall"
-          :alt="t('picture.controlAlt')"
-          :caption="t('picture.control')"
-          :hint="t('picture.hint')"
-          :mark="[0.57075, 0.59868, 9]"
-          :mark-tall="[0.39, 0.74819, 9]"
-          beacon
-        />
-        <Research />
-        <Lab :module="shown.module" />
-        <Projects />
-        <Picture :wide="village" :alt="t('picture.villageAlt')" :caption="t('picture.village')" :mark="[0.9254, 0.391, 40]" :focus-x="0.86" />
-        <Career />
+        <Intro v-if="stage > 0" />
+        <Research v-if="stage > 1" />
+        <Lab v-if="stage > 2" :module="shown.module" />
+        <Projects v-if="stage > 3" />
+        <Tapestry v-if="stage > 4" class="tr-village" :src="village" :alt="t('village.alt')" :caption="t('village.caption')" :mark="[0.9254, 0.391, 0.042]" :focus="[1, 0.5]" />
+        <Career v-if="stage > 4" />
       </template>
       <Reader v-else-if="article" :key="article.slug" ref="reader" :article="article" />
-      <section v-else class="tr-lost tr-cross" data-tone="paper" data-nav="research">
+      <section v-else class="tr-lost" data-bath="0" data-nav="research">
         <div class="tr-wrap">
-          <h1 class="tr-big">{{ t('reader.missing') }}</h1>
+          <h1 class="tr-h1">{{ t('reader.missing') }}</h1>
           <Go class="tr-btn" :to="{ name: 'articles' }">{{ t('reader.back') }}</Go>
         </div>
       </section>
     </main>
-    <Television />
+    <Forms v-if="stage > 5" />
 
-    <Flock v-if="!reading" :intro="intro" @done="intro = false" />
     <Veil ref="veil" />
-    <p class="tr-toast tr-label" :class="{ 'is-on': toast.show }" role="status" :aria-label="t('toast')">{{ toast.text }}</p>
+    <p class="tr-toast" :class="{ 'is-on': toast.show }" role="status" :aria-label="t('toast')">{{ toast.text }}</p>
   </div>
 </template>
 
@@ -220,6 +216,19 @@ onBeforeUnmount(() => {
 .tr-skip:focus {
   transform: none;
 }
+/* D'un bord à l'autre de l'écran, entre deux bains */
+.tr-village canvas {
+  height: clamp(300px, 40vw, 680px);
+}
+.theme-trame .tr-village figcaption {
+  position: absolute;
+  top: 24px;
+  left: max(var(--tr-side), calc((100% - var(--tr-max)) / 2 + var(--tr-side)));
+  margin: 0;
+  padding: 6px 11px;
+  background: var(--tr-cotton);
+  color: var(--tr-dark);
+}
 .tr-lost {
   display: grid;
   align-items: center;
@@ -227,16 +236,17 @@ onBeforeUnmount(() => {
   padding-block: calc(var(--tr-bar) + 40px) 60px;
 }
 .tr-lost .tr-btn {
-  margin-top: 32px;
+  margin-top: 40px;
 }
 .tr-toast {
   position: fixed;
   z-index: 85;
   bottom: 24px;
   left: 50%;
-  padding: 12px 16px;
-  background: var(--tr-signal);
-  color: var(--tr-night);
+  padding: 13px 18px;
+  background: var(--tr-gold);
+  color: var(--tr-dark);
+  font-weight: 500;
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, 160%);
