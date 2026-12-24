@@ -10,7 +10,7 @@ src/themes/       les « formes » du blog                  — une par apparenc
 src/core/         le socle partagé (Markdown+formules, formes, labos, audio, horloge)
 ```
 
-Sept formes existent aujourd'hui :
+Huit formes existent aujourd'hui :
 
 | № | Forme               | Apparence                                                                     |
 |---|---------------------|-------------------------------------------------------------------------------|
@@ -21,11 +21,12 @@ Sept formes existent aujourd'hui :
 | 5 | `crt`               | Tube cathodique : phosphore cyan, lignes de balayage, pluie de caractères     |
 | 6 | `leontechlab`       | Console rétro bilingue FR/EN : bandeau lunaire en pixel art, invite de commande |
 | 7 | `evolution`         | Machine à remonter le Web : la même page de 1991 à 2050, dans le navigateur de chaque époque |
+| 8 | `trame`             | Le texte du blog tissé en bande : fils, pastilles, badges suspendus, téléviseur des formes |
 
 Chaque chargement choisit une forme **au hasard** (`theme: 'random'` dans
 `src/site.config.js`), sans répéter immédiatement la précédente. Les formes
-Monographie, LeonTechLab et Évolution ont chacune un poids de 5 contre 1 pour
-les autres : elles apparaissent donc plus souvent, sans exclure les autres formes.
+Monographie, LeonTechLab, Évolution et Trame ont chacune un poids de 5 contre 1
+pour les autres : elles apparaissent donc plus souvent, sans exclure les autres formes.
 Un lien `?forme=<id>` affiche toujours exactement la forme demandée,
 pour que les liens partagés restent fidèles ; le sélecteur « Formes » en bas de page
 permet aussi d'en choisir une.
@@ -270,8 +271,8 @@ src/content/projects.en.js              dépôts, systèmes et nœuds de calcul
 
 Tout ce qui n'est pas traduit reste en français. Un article dont le fichier anglais n'a
 qu'un en-tête garde son texte français, et la page le signale au lecteur. Les textes
-d'interface sont dans `src/themes/leontechlab/i18n.js`. La forme Évolution suit aussi la
-langue de l'appareil (voir plus bas). Les autres formes restent en français.
+d'interface sont dans `src/themes/leontechlab/i18n.js`. Les formes Évolution et Trame
+suivent aussi la langue de l'appareil (voir plus bas). Les autres formes restent en français.
 
 ### La forme Évolution (1991 → 2050)
 
@@ -300,6 +301,41 @@ Le cadre (frise, pied de page) suit la langue de l'appareil, avec un bouton **FR
 en bas de page. En français, chaque époque garde la langue de la maquette : anglais pour
 1991, 2005 et 2050, français pour les autres. En anglais, tout passe en anglais. Les
 époques, leurs couleurs et leurs textes sont dans `src/themes/evolution/eras.js`.
+
+### La forme Trame
+
+Le texte des articles devient une bande de fils verticaux : un fil réunit quelques mots qui
+se suivent, et sa largeur est la longueur du premier. Tout se lit dans cette bande :
+
+| Dans la bande                 | Dans le texte                          |
+|-------------------------------|----------------------------------------|
+| fil sur toute la hauteur      | un titre ou un intertitre              |
+| trait fin                     | du code                                |
+| fil en couleur de signal      | une formule                            |
+| fils du haut                  | un article sur la parole et les langues |
+| fils du bas, en noir          | un article de sécurité                 |
+| fils du haut et du bas, alternés | un article d'industrie              |
+
+Toucher un fil montre ses mots, cliquer ouvre l'article à cet endroit, et la recherche fait
+ressortir les fils qui contiennent un mot. En descendant, les fils se replient en pastilles
+et forment le « 221 » de la section suivante. Les articles pendent à un rail comme des badges,
+le labo redessine les quatre modèles, chaque dépôt porte son nom en vrai code-barres
+(Code 39), et le pied de page est un téléviseur : une chaîne par forme du blog.
+
+```
+src/themes/trame/
+  loom.js       le tissage : mots → fils, et le sommaire d'un article
+  inks.js       les trois encres : indigo, latérite, phosphore
+  text.js       les textes d'interface, en français et en anglais
+  canvas.js     les toiles 2D, dessinées seulement quand elles sont visibles
+  halftone.js   les images en pastilles (WebGL, avec un repli sans WebGL)
+  img/formes/   les aperçus du téléviseur : <id>.webp, 256 × 144
+```
+
+Une nouvelle forme du registre apparaît d'elle-même au téléviseur ; sans aperçu, sa chaîne
+reste dans la neige. Le son est coupé tant qu'on ne l'allume pas dans la barre du haut : la
+bande se joue alors comme une kora à 21 cordes. Le réglage système « réduire les animations »
+fige les toiles et supprime l'ouverture, l'envol et le voile entre les sections.
 
 ### L'invite de commande (forme LeonTechLab)
 

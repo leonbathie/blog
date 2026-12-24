@@ -1,5 +1,5 @@
 // Les formes favorites restent fréquentes sans exclure les autres formes du registre.
-const FAVORITES = new Set(['leontechlab', 'evolution', 'monographie'])
+const FAVORITES = new Set(['leontechlab', 'evolution', 'monographie', 'trame'])
 
 export function pickWeightedTheme(themes, random = Math.random) {
   if (!themes.length) return null

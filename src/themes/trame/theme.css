@@ -1,0 +1,328 @@
+/*
+ * Forme 8, « Trame ». Socle commun : polices, tons, grille, titres, boutons.
+ * Le style propre à un composant se trouve dans son fichier .vue.
+ */
+
+/* ɓ ɗ ƴ et leurs capitales manquent aux quatre polices de la forme : six glyphes de
+   Noto Sans (SIL Open Font License 1.1), en graisse et chasse variables, prennent le relais. */
+@font-face {
+  font-family: 'Trame Crochets';
+  src: url('./crochets.woff2') format('woff2');
+  font-weight: 400 900;
+  font-stretch: 62.5% 100%;
+  unicode-range: U+0181, U+0253, U+018A, U+0257, U+01B3, U+01B4;
+}
+
+/* Repli d'Anybody, réduit à la même largeur : rien ne déborde si les polices tardent ou manquent */
+@font-face {
+  font-family: 'Trame Repli';
+  src: local('Arial Black'), local('Arial Bold'), local('Helvetica Bold'), local('Roboto Black');
+  size-adjust: 74%;
+  ascent-override: 112%;
+  descent-override: 24%;
+}
+
+html[data-theme='trame'],
+html[data-theme='trame'] body {
+  background: #0b0c0e;
+}
+html[data-theme='trame'] {
+  scroll-padding-top: 88px;
+}
+html[data-theme='trame'].tr-locked {
+  overflow: hidden;
+}
+
+.theme-trame {
+  --tr-paper: #f2eee5;
+  --tr-night: #0b0c0e;
+  --tr-ash: #a9adb5;
+  --tr-side: max(4vw, 16px);
+  --tr-gutter: clamp(16px, 2vw, 32px);
+  --tr-bar: 64px;
+  --tr-max: 1680px;
+  --tr-pad: clamp(80px, 9vw, 152px);
+  --tr-display: 'Anybody', 'Trame Crochets', 'Trame Repli', sans-serif;
+  --tr-voice: 'Instrument Serif', 'Trame Crochets', Georgia, serif;
+  --tr-text: 'Archivo', 'Trame Crochets', system-ui, sans-serif;
+  --tr-mono: 'Martian Mono', 'Trame Crochets', ui-monospace, Consolas, monospace;
+  --tr-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: relative;
+  overflow-x: clip;
+  background: var(--tr-paper);
+  color: var(--tr-night);
+  font: 400 17px/1.5 var(--tr-text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.theme-trame ::selection {
+  background: var(--tr-signal);
+  color: var(--tr-night);
+}
+.theme-trame :focus-visible {
+  outline: 3px solid var(--tr-accent, currentColor);
+  outline-offset: 3px;
+}
+.theme-trame [tabindex='-1']:focus {
+  outline: none;
+}
+
+/* ---------- Tons : chaque section choisit son fond, le reste suit ---------- */
+.theme-trame,
+.theme-trame [data-tone='paper'] {
+  --tr-bg: var(--tr-paper);
+  --tr-fg: var(--tr-night);
+  --tr-soft: #5c6067;
+  --tr-line: rgb(11 12 14 / 0.2);
+  --tr-accent: var(--tr-key);
+}
+.theme-trame [data-tone='night'] {
+  --tr-bg: var(--tr-night);
+  --tr-fg: var(--tr-paper);
+  --tr-soft: #a3a8b0;
+  --tr-line: rgb(242 238 229 / 0.22);
+  --tr-accent: var(--tr-key-night);
+}
+.theme-trame [data-tone='key'] {
+  --tr-bg: var(--tr-key);
+  --tr-fg: #fff;
+  --tr-soft: rgb(255 255 255 / 0.88);
+  --tr-line: rgb(255 255 255 / 0.36);
+  --tr-accent: #fff;
+}
+.theme-trame [data-tone='signal'] {
+  --tr-bg: var(--tr-signal);
+  --tr-fg: var(--tr-night);
+  --tr-soft: rgb(11 12 14 / 0.76);
+  --tr-line: rgb(11 12 14 / 0.3);
+  --tr-accent: var(--tr-night);
+}
+.theme-trame [data-tone] {
+  background-color: var(--tr-bg);
+  color: var(--tr-fg);
+}
+
+/* ---------- Grille ---------- */
+.tr-wrap {
+  position: relative;
+  width: 100%;
+  max-width: var(--tr-max);
+  margin-inline: auto;
+  padding-inline: var(--tr-side);
+}
+.tr-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--tr-gutter);
+}
+.tr-sec {
+  position: relative;
+  padding-block: var(--tr-pad);
+}
+/* Petites croix aux croisements de la grille, comme les repères d'une feuille d'imprimeur */
+.tr-cross {
+  --tr-cross-y: calc(var(--tr-pad) / 2);
+}
+.tr-cross::before {
+  content: '';
+  position: absolute;
+  inset: 0 max(var(--tr-side), calc((100% - var(--tr-max)) / 2 + var(--tr-side)));
+  pointer-events: none;
+  background: var(--tr-line);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 4.5h9M4.5 0v9' stroke='%23000'/%3E%3C/svg%3E")
+    0 var(--tr-cross-y) / 25% 176px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 4.5h9M4.5 0v9' stroke='%23000'/%3E%3C/svg%3E")
+    0 var(--tr-cross-y) / 25% 176px;
+}
+/* Les croix vivent dans les blancs : un bloc de contenu passe toujours devant */
+:where(.tr-cross > .tr-wrap:not(.tr-hero__in) > *) {
+  background: var(--tr-bg);
+}
+.tr-head {
+  row-gap: 24px;
+  align-items: start;
+  margin-bottom: clamp(40px, 5vw, 80px);
+}
+.tr-head > :first-child {
+  grid-column: 1 / 7;
+}
+.tr-head > .tr-voice {
+  grid-column: 7 / 13;
+}
+
+/* ---------- Textes ---------- */
+.tr-h2,
+.tr-h3,
+.tr-big {
+  font-family: var(--tr-display);
+  font-weight: 900;
+  font-stretch: 72%;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.tr-h2 {
+  font-size: clamp(36px, 4.4vw, 66px);
+  line-height: 0.9;
+}
+.tr-h3 {
+  font-size: clamp(20px, 1.75vw, 26px);
+  line-height: 0.98;
+}
+.tr-big {
+  font-size: clamp(56px, 8.6vw, 128px);
+  line-height: 0.84;
+}
+.tr-voice {
+  max-width: 32ch;
+  font: italic 400 clamp(22px, 2.2vw, 32px) / 1.14 var(--tr-voice);
+  text-wrap: pretty;
+}
+.tr-label {
+  font: 500 12px/1.4 var(--tr-mono);
+  font-stretch: 87.5%;
+}
+.tr-soft {
+  color: var(--tr-soft);
+}
+.tr-num {
+  font-variant-numeric: tabular-nums;
+}
+.tr-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-thickness 0.15s;
+}
+.tr-link:hover {
+  text-decoration-thickness: 3px;
+}
+.tr-hide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.theme-trame code {
+  font: 500 0.86em var(--tr-mono);
+  font-stretch: 87.5%;
+}
+
+/* ---------- Boutons : l'encre monte au survol ---------- */
+.tr-btn {
+  --tr-btn-bg: var(--tr-fg);
+  --tr-btn-fg: var(--tr-bg);
+  --tr-btn-fill: var(--tr-key);
+  --tr-btn-on: #fff;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px;
+  background: var(--tr-btn-bg);
+  color: var(--tr-btn-fg);
+  font: 600 13px/1.2 var(--tr-mono);
+  font-stretch: 87.5%;
+  text-align: center;
+  transition: color 0.2s;
+}
+.tr-btn::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--tr-btn-fill);
+  transform: translateY(101%);
+  transition: transform 0.38s var(--tr-ease);
+}
+.tr-btn:hover,
+.tr-btn:focus-visible {
+  color: var(--tr-btn-on);
+}
+.tr-btn:hover::before,
+.tr-btn:focus-visible::before {
+  transform: none;
+}
+.tr-btn--line {
+  --tr-btn-bg: transparent;
+  --tr-btn-fg: var(--tr-fg);
+  --tr-btn-fill: var(--tr-fg);
+  --tr-btn-on: var(--tr-bg);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.theme-trame [data-tone='key'] .tr-btn,
+.theme-trame [data-tone='signal'] .tr-btn:not(.tr-btn--line) {
+  --tr-btn-fill: var(--tr-signal);
+  --tr-btn-on: var(--tr-night);
+}
+.theme-trame [data-tone='signal'] .tr-btn:not(.tr-btn--line) {
+  --tr-btn-fill: var(--tr-key);
+  --tr-btn-on: #fff;
+}
+
+/* Choix exclusifs : une rangée de cases accolées */
+.tr-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  padding: 1px 0 0 1px;
+}
+.tr-seg > button {
+  min-height: 44px;
+  margin: -1px 0 0 -1px;
+  padding: 0 14px;
+  border: 1px solid var(--tr-line);
+  font: 500 12px/1.2 var(--tr-mono);
+  font-stretch: 87.5%;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.tr-seg > button:hover {
+  background: var(--tr-line);
+}
+.tr-seg > button[aria-pressed='true'],
+.tr-seg > button[aria-selected='true'] {
+  border-color: var(--tr-fg);
+  background: var(--tr-fg);
+  color: var(--tr-bg);
+}
+.tr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 4px;
+  background: var(--tr-signal);
+  color: var(--tr-night);
+  font: 600 11.5px/1.2 var(--tr-mono);
+  font-stretch: 87.5%;
+}
+
+@media (max-width: 860px) {
+  .tr-cross::before {
+    display: none;
+  }
+  .tr-grid {
+    column-gap: 12px;
+  }
+  .tr-head > :first-child,
+  .tr-head > .tr-voice {
+    grid-column: 1 / -1;
+  }
+}
+@media (pointer: coarse) {
+  .tr-seg > button {
+    min-height: 46px;
+  }
+}
+@media print {
+  html[data-theme='trame'],
+  html[data-theme='trame'] body {
+    background: #fff;
+  }
+}
