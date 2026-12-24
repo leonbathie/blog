@@ -25,8 +25,7 @@ export function takeBench() {
   return canvas
 }
 
-/** Compile un programme : { program, at }, où `at` donne l'emplacement de chaque variable */
-export function link(gl, vertex, fragment, name) {
+function compile(gl, vertex, fragment) {
   const program = gl.createProgram()
   for (const [type, source] of [
     [gl.VERTEX_SHADER, vertex],
@@ -38,7 +37,10 @@ export function link(gl, vertex, fragment, name) {
     gl.attachShader(program, shader)
   }
   gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  return program
+}
+function finish(gl, program, name) {
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
     const log = gl.getAttachedShaders(program).map((s) => gl.getShaderInfoLog(s)).join('\n')
     throw new Error(`${name} : ${gl.getProgramInfoLog(program)} ${log}`)
   }
@@ -49,4 +51,18 @@ export function link(gl, vertex, fragment, name) {
     at[key.replace('[0]', '')] = gl.getUniformLocation(program, key)
   }
   return { program, at }
+}
+
+/** Compile un programme : { program, at }, où `at` donne l'emplacement de chaque variable */
+export const link = (gl, vertex, fragment, name) => finish(gl, compile(gl, vertex, fragment), name)
+
+/**
+ * La même chose sans figer la page : la carte graphique compile pendant que le visiteur lit déjà.
+ * Une toile de core/canvas.js patiente toute seule tant que la promesse est dans `pen.ready`.
+ */
+export async function linkSoon(gl, vertex, fragment, name) {
+  const program = compile(gl, vertex, fragment)
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  while (parallel && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise(requestAnimationFrame)
+  return finish(gl, program, name)
 }

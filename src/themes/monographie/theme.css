@@ -1,685 +1,203 @@
 /* =====================================================================
-   Forme 1 — « Monographie » : carnet de recherche éditorial
-   Couleurs pilotées par des variables (papier clair / obsidienne sombre)
+   Forme 1 — « Monographie » : un livre gravé.
+   Deux tirages : l'épreuve (papier) et la plaque (métal, html.mono-metal).
    ===================================================================== */
-
 html[data-theme='monographie'] {
-  --mono-page: 247 245 240;
-  --mono-ink: 36 37 31;
-  --mono-muted: 114 116 110;
-  --mono-line: 222 223 215;
-  --mono-accent: 166 77 52;
-  --mono-panel: 255 254 250;
-  --mono-surface: 240 237 230;
+  --mono-paper: #eef1ec;
+  --mono-ink: #10231d;
+  --mono-soft: #43564d;
+  --mono-hair: rgb(16 35 29 / 0.24);
+  --mono-shade: #e2e7e0;
+  --mono-red: #bf2a11;
+  --mono-title: 'Playfair', 'Playfair Display', Georgia, serif;
+  --mono-text: 'Libertinus Serif', 'Libertinus', Georgia, serif;
+  --mono-code: 'Courier Prime', 'Courier New', monospace;
+  --mono-side: clamp(18px, 4.4vw, 72px);
+  --mono-max: 1320px;
+  --mono-bar: 58px;
+  --mono-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  /* Filet anglais : un trait fin qui se renfle au milieu */
+  --mono-swell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 5' preserveAspectRatio='none'%3E%3Cpath d='M0 2.35C30 2.35 42 0 50 0s20 2.35 50 2.35v.3C70 2.65 58 5 50 5S30 2.65 0 2.65z'/%3E%3C/svg%3E");
   color-scheme: light;
-  scroll-behavior: smooth;
 }
-
-html.dark[data-theme='monographie'] {
-  --mono-page: 17 23 20;
-  --mono-ink: 241 240 232;
-  --mono-muted: 168 176 167;
-  --mono-line: 52 64 57;
-  --mono-accent: 230 154 118;
-  --mono-panel: 25 33 28;
-  --mono-surface: 12 17 14;
+html.mono-metal[data-theme='monographie'] {
+  --mono-paper: #0b1512;
+  --mono-ink: #e2ebe4;
+  --mono-soft: #a3b4aa;
+  --mono-hair: rgb(226 235 228 / 0.26);
+  --mono-shade: #13211c;
+  --mono-red: #ff7a52;
   color-scheme: dark;
 }
-
 html[data-theme='monographie'] body {
-  background-color: rgb(var(--mono-page));
-  color: rgb(var(--mono-ink));
-  transition: background-color 0.25s ease, color 0.25s ease;
+  background: var(--mono-paper);
+  color: var(--mono-ink);
+  transition:
+    background-color 0.6s,
+    color 0.6s;
 }
 
-/* Mode turbo : posé sur <html> pour ne pas décaler les éléments fixes */
-html.mono-turbo {
-  animation: mono-hue 1.2s linear infinite;
+.theme-monographie {
+  position: relative;
+  min-height: 100svh;
+  overflow-x: clip;
+  font: 400 1.1875rem/1.58 var(--mono-text);
+  font-variant-numeric: oldstyle-nums;
+  -webkit-font-smoothing: antialiased;
 }
-@keyframes mono-hue {
-  from { filter: hue-rotate(0deg); }
-  to { filter: hue-rotate(360deg); }
-}
-
 .theme-monographie ::selection {
-  background-color: rgb(var(--mono-accent) / 0.25);
+  background: var(--mono-red);
+  color: var(--mono-paper);
+}
+.theme-monographie :focus-visible {
+  outline: 2px solid var(--mono-red);
+  outline-offset: 4px;
+}
+.theme-monographie [tabindex='-1']:focus-visible {
+  outline: none;
 }
 
-.theme-monographie .katex {
-  font-size: 1.05em;
-}
-
-.theme-monographie :is(button, a, input, summary, canvas):focus-visible {
-  outline: 2px solid rgb(var(--mono-accent));
-  outline-offset: 3px;
-}
-
+/* ---------- Mise en page ---------- */
 .mono-wrap {
   width: 100%;
-  max-width: 1240px;
+  max-width: calc(var(--mono-max) + 2 * var(--mono-side));
   margin-inline: auto;
-  padding-inline: 1rem;
+  padding-inline: var(--mono-side);
 }
-@media (min-width: 640px) {
-  .mono-wrap { padding-inline: 2rem; }
+.mono-part {
+  padding-top: clamp(72px, 9vw, 136px);
 }
 
-/* ---------- En-tête ---------- */
-.mono-kicker {
-  letter-spacing: 0.16em;
-  font-size: 0.64rem;
+/* ---------- Textes ---------- */
+.mono-h1,
+.mono-h2,
+.mono-h3 {
+  font-family: var(--mono-title);
+  font-optical-sizing: auto;
+  font-variant-numeric: lining-nums;
+  text-wrap: balance;
 }
-.mono-title {
-  font-size: clamp(4.5rem, 10vw, 8.5rem);
-  line-height: 0.88;
-  letter-spacing: -0.065em;
-  margin: 1.5rem 0 1.75rem;
+.mono-h1 {
+  font-size: clamp(2.25rem, 5.4vw, 4.75rem);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
 }
-.mono-subtitle {
-  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
-  line-height: 1.75;
-  max-width: 720px;
-  color: rgb(var(--mono-muted));
+.mono-h2 {
+  font-size: clamp(2rem, 4.2vw, 3.5rem);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
 }
-.mono-link-pill {
+.mono-h3 {
+  font-size: clamp(1.4rem, 1.9vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.16;
+}
+.mono-lead {
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+  line-height: 1.48;
+}
+.mono-note {
+  color: var(--mono-soft);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+.mono-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Liens, boutons, filets ---------- */
+.mono-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--mono-red);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition: color 0.2s;
+}
+.mono-link:hover {
+  color: var(--mono-red);
+}
+/* Un aplat d'encre obtenu, comme en gravure, par des lignes qui s'épaississent */
+@property --mono-fill {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.mono-btn {
+  --mono-fill: 0px;
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0.65rem 0.85rem;
-  border: 1px solid rgb(var(--mono-line));
-  border-radius: 999px;
-  transition: border-color 0.2s, color 0.2s;
-}
-.mono-link-pill:hover {
-  border-color: rgb(var(--mono-accent));
-  color: rgb(var(--mono-accent));
-}
-
-/* ---------- Mini-jeu 8-bit ---------- */
-.mono-arcade {
-  margin-top: 2rem;
-  border: 1px solid rgb(var(--mono-line));
-  border-radius: 12px;
-  overflow: hidden;
-}
-.mono-arcade summary {
-  cursor: pointer;
-  list-style: none;
-  padding: 0.9rem 1rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  color: rgb(var(--mono-muted));
-  font: 500 0.69rem 'JetBrains Mono', monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-.mono-arcade summary::-webkit-details-marker { display: none; }
-.mono-arcade summary::after {
-  content: '+';
-  font-size: 1.2rem;
-  color: rgb(var(--mono-accent));
-}
-.mono-arcade[open] summary::after { content: '\2212'; }
-.mono-arcade canvas {
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}
-
-/* ---------- Aire de jeu ----------
-   Le canevas fait 320 × 180 pixels logiques, agrandis en CSS. 320 est choisi
-   pour rester SOUS la largeur d'un téléphone : à 480, l'image était réduite
-   (0,71×) et le rendu pixelisé supprimait des rangées entières de pixels. */
-.mono-arcade-canvas {
-  aspect-ratio: 16 / 9;
-  background: #171029;
-  touch-action: manipulation; /* pas de zoom au double-tap pendant la partie */
-  cursor: pointer;
-}
-.mono-arcade-canvas:focus-visible {
-  outline: 2px solid rgb(var(--mono-accent));
-  outline-offset: -2px;
-}
-
-.mono-arcade-btn {
-  font: 0.68rem 'Press Start 2P', monospace;
-  line-height: 1.6;
-  padding: 0.7rem 1.1rem;
-  color: #27150a;
-  background: linear-gradient(to bottom, #fbbf24, #d97706);
-  border: 2px solid #7c2d12;
-  box-shadow: 0 3px 0 #7c2d12;
-  transition: transform 0.08s ease, box-shadow 0.08s ease;
-}
-.mono-arcade-btn:hover {
-  filter: brightness(1.07);
-}
-.mono-arcade-btn:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #7c2d12;
-}
-
-/* ---------- Tableau de bord : pause, plein écran, progression ---------- */
-.mono-arcade-hud {
-  position: relative;
-}
-.mono-arcade-hud-btn {
-  min-width: 2rem;
-  min-height: 1.6rem;
-  padding: 0 0.4rem;
-  font: 0.6rem 'Press Start 2P', monospace;
-  color: #fde68a;
-  background: #3f2a16;
-  border: 1px solid #92400e;
-  border-radius: 4px;
-}
-.mono-arcade-hud-btn:hover {
-  background: #5a3a1c;
-}
-.mono-arcade-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: rgb(245 158 11 / 0.15);
-}
-.mono-arcade-progress-bar {
-  display: block;
-  height: 100%;
-  background: linear-gradient(to right, #d97706, #fde68a);
-  transition: width 0.25s linear;
-}
-
-/* ---------- Zones tactiles sur l'image ----------
-   Moitié gauche : courir ; moitié droite : sauter. Transparentes, elles ne
-   cachent rien du jeu ; un léger voile confirme l'appui. */
-.mono-arcade-zones {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.mono-arcade-zone {
-  position: relative;
-  touch-action: none; /* le doigt maintenu ne doit pas faire défiler la page */
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.mono-arcade-zone + .mono-arcade-zone {
-  border-left: 1px dashed rgb(253 230 138 / 0.12);
-}
-.mono-arcade-zone:active,
-.mono-arcade-zone-on {
-  background: rgb(251 191 36 / 0.07);
-}
-.mono-arcade-zone-hint {
-  position: absolute;
-  bottom: 8%;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.3rem 0.6rem;
-  font: 0.55rem 'Press Start 2P', monospace;
-  color: #fde68a;
-  background: rgb(24 24 27 / 0.6);
-  border-radius: 4px;
-  white-space: nowrap;
-  animation: mono-zone-hint 0.9s ease-in-out infinite alternate;
-}
-@keyframes mono-zone-hint {
-  to {
-    opacity: 0.45;
-  }
-}
-
-/* ---------- Plein écran ----------
-   Le jeu seul, centré sur fond noir ; en paysage, l'image prend toute la
-   hauteur (16/9) et les zones tactiles remplacent les touches du bas. */
-.mono-arcade-stage:fullscreen,
-.mono-arcade-full {
-  display: flex;
-  flex-direction: column;
   justify-content: center;
-  background: #000;
-  border: 0;
-}
-.mono-arcade-stage:fullscreen .mono-arcade-view {
-  width: min(100vw, 177.78vh);
-  margin: 0 auto;
-}
-.mono-arcade-stage:fullscreen .mono-arcade-hud {
-  width: min(100vw, 177.78vh);
-  margin: 0 auto;
-}
-.mono-arcade-stage:fullscreen .mono-arcade-pad {
-  display: none;
-}
-
-/* ---------- Commandes tactiles ----------
-   Inutiles au clavier : affichées seulement si le pointeur est grossier. */
-.mono-arcade-pad {
-  display: none;
-}
-@media (pointer: coarse) {
-  .mono-arcade-pad {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1.6fr;
-    gap: 0.5rem;
-    padding: 0.6rem;
-    border-top: 1px solid rgb(245 158 11 / 0.3);
-    background: rgb(24 24 27 / 0.95);
-  }
-}
-.mono-arcade-key {
-  min-height: 3.25rem;
-  font: 0.6rem 'Press Start 2P', monospace;
-  color: #fde68a;
-  background: #3f2a16;
-  border: 2px solid #92400e;
-  touch-action: none; /* le doigt maintenu ne doit pas faire défiler la page */
-  user-select: none;
-}
-.mono-arcade-key:active {
-  background: #d97706;
-  color: #27150a;
-}
-.mono-arcade-key-jump {
-  background: #7c2d12;
-}
-
-/* Arcade 221 : une petite borne colorée au cœur du laboratoire. */
-.mono-arcade {
-  border-color: #55472c;
-  border-radius: 14px;
-  background: #101712;
-  box-shadow: 0 14px 40px rgb(0 0 0 / 0.15);
-}
-.mono-arcade summary {
-  min-height: 4rem;
-  gap: 1rem;
-  padding: 0.9rem 1.2rem;
-  color: #b9c6bc;
-}
-.mono-arcade summary::after { content: none; }
-.mono-arcade-summary-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem; }
-.mono-arcade-summary-title strong { color: #ffd16a; letter-spacing: 0.12em; }
-.mono-arcade-summary-icon { color: #ffb947; font-size: 1.2rem; }
-.mono-arcade-summary-action {
-  flex: none;
-  padding: 0.45rem 0.65rem;
-  color: #ffce72;
-  border: 1px solid #755929;
-  border-radius: 4px;
-  font-size: 0.6rem;
-}
-.mono-arcade summary:hover .mono-arcade-summary-action { background: #49391e; }
-.mono-arcade-hud {
-  justify-content: flex-start;
-  gap: 0.55rem clamp(0.8rem, 2vw, 2rem);
-  min-height: 3.5rem;
-  padding: 0.55rem 0.9rem 0.65rem;
-  background: #15141d;
-  border-color: #88622b;
-}
-.mono-arcade-stat { display: flex; flex-direction: column; gap: 0.3rem; white-space: nowrap; }
-.mono-arcade-stat small { color: #aa9b88; font: 0.52rem 'JetBrains Mono', monospace; letter-spacing: 0.1em; }
-.mono-arcade-stat b { color: #fff2d3; font: 0.65rem 'Press Start 2P', monospace; }
-.mono-arcade-stat i { color: #a89f91; font-style: normal; }
-.mono-arcade-stat .mono-arcade-hearts { color: #ff7183; letter-spacing: 0.1em; }
-.mono-arcade-combo { padding: 0.35rem 0.5rem; color: #241533; background: #edb9ff; border-radius: 3px; font-size: 0.56rem; }
-.mono-arcade-hud-btn { min-width: 2.4rem; min-height: 2.2rem; color: #ffe4a0; }
-.mono-arcade-progress { height: 3px; }
-.mono-arcade-progress-bar { background: linear-gradient(90deg, #f09936, #ffdc70, #8ff1d3); }
-.mono-arcade-view { container-type: inline-size; overflow: hidden; }
-.mono-arcade-overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  overflow: auto;
+  gap: 0.5em;
+  min-height: 46px;
+  padding: 9px 20px 10px;
+  border: 1px solid var(--mono-ink);
+  background: repeating-linear-gradient(0deg, var(--mono-ink) 0 var(--mono-fill), transparent var(--mono-fill) 5px) 0 0 / 100% 100%;
+  color: var(--mono-ink);
+  font-size: 1.125rem;
+  line-height: 1.2;
   text-align: center;
-  background: radial-gradient(ellipse at 50% 45%, rgb(42 30 68 / 91%), rgb(13 14 25 / 96%));
+  cursor: pointer;
+  transition:
+    --mono-fill 0.28s ease-out,
+    color 0.2s 0.04s;
 }
-.mono-arcade-overlay::before {
-  content: '';
-  position: absolute;
-  inset: 6%;
-  pointer-events: none;
-  border: 1px solid rgb(255 210 114 / 22%);
-  background-image: radial-gradient(#ffdc86 1px, transparent 1px), radial-gradient(#a2e9de 1px, transparent 1px);
-  background-size: 97px 73px, 137px 101px;
-  background-position: 15px 8px, 43px 38px;
+.mono-btn:hover,
+.mono-btn[aria-pressed='true'],
+.mono-btn[aria-current='true'] {
+  --mono-fill: 5px;
+  color: var(--mono-paper);
 }
-.mono-arcade-overlay-content { position: relative; display: grid; justify-items: center; gap: clamp(0.4rem, 1.3cqw, 1rem); max-width: 42rem; }
-.mono-arcade-eyebrow { margin: 0; color: #8debd9; font: 0.7rem 'JetBrains Mono', monospace; letter-spacing: 0.22em; }
-.mono-arcade-heading { margin: 0; color: #fff3db; font: clamp(1.25rem, 4.5cqw, 3.5rem)/1.25 'Press Start 2P', monospace; text-shadow: 3px 4px 0 #713f52; }
-.mono-arcade-heading em { color: #ffc75f; font-style: normal; }
-.mono-arcade-description { max-width: 34rem; margin: 0; color: #d6d3d8; font: clamp(0.72rem, 1.45cqw, 1rem)/1.5 'JetBrains Mono', monospace; }
-.mono-arcade-controls { max-width: 36rem; margin: 0; color: #b5b2c3; font: clamp(0.6rem, 1.15cqw, 0.8rem)/1.5 'JetBrains Mono', monospace; }
-.mono-arcade-btn {
-  padding: 0.85rem 1.3rem;
-  color: #2a1930;
-  background: #ffc65e;
-  border: 2px solid #ffe5a0;
-  border-radius: 4px;
-  box-shadow: 0 4px 0 #a65b38, 0 8px 22px rgb(255 182 70 / 20%);
-}
-.mono-arcade-btn span { margin-right: 0.3rem; }
-.mono-arcade-btn:focus-visible, .mono-arcade-hud-btn:focus-visible, .mono-arcade-key:focus-visible, .mono-arcade summary:focus-visible { outline: 3px solid #8debd9; outline-offset: 3px; }
-.mono-arcade-pad { background: #15141d; }
-.mono-arcade-key { border-radius: 6px; }
-@container (max-width: 520px) {
-  .mono-arcade-overlay { padding: 0.4rem; }
-  .mono-arcade-overlay::before { inset: 3%; }
-  .mono-arcade-overlay-content { gap: 0.3rem; }
-  .mono-arcade-eyebrow { font-size: 0.48rem; }
-  .mono-arcade-heading { font-size: clamp(0.8rem, 4.2cqw, 1.3rem); }
-  .mono-arcade-description, .mono-arcade-controls { font-size: 0.58rem; line-height: 1.25; }
-  .mono-arcade-btn { padding: 0.45rem 0.65rem; font-size: 0.55rem; }
-}
-@media (max-width: 639px) {
-  .mono-arcade summary { padding: 0.7rem; font-size: 0.6rem; }
-  .mono-arcade-hud { gap: 0.5rem 0.8rem; padding: 0.5rem; }
-  .mono-arcade-stat small { font-size: 0.46rem; }
-  .mono-arcade-stat b { font-size: 0.52rem; }
-  .mono-arcade-record { display: none; }
+.mono-rule {
+  width: 100%;
+  height: 6px;
+  border: 0;
+  background: var(--mono-ink);
+  mask: var(--mono-swell) 0 0 / 100% 100% no-repeat;
 }
 
-/* ---------- Cartes « puces de données » (chiffres clés) ---------- */
-.mono-chip-card {
-  border: 1px solid rgb(var(--mono-line));
-  border-radius: 10px;
-  padding: 1rem;
-  min-width: 0;
-  animation: mono-chip-pulse 2.4s infinite ease-in-out;
-  transition: transform 0.15s ease, border-color 0.2s ease;
-}
-.mono-chip-card:hover {
-  transform: translateY(-3px);
-  border-color: rgb(var(--mono-accent));
-}
-@keyframes mono-chip-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.22), inset 0 -3px 0 rgba(180, 83, 9, 0.3); }
-  50% { box-shadow: 0 0 14px 2px rgba(245, 158, 11, 0.3), inset 0 -3px 0 rgba(180, 83, 9, 0.5); }
-}
-.mono-bump {
-  animation: mono-bump 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-}
-@keyframes mono-bump {
-  0% { transform: translateY(0) scale(1); }
-  35% { transform: translateY(-14px) scale(1.04); }
-  70% { transform: translateY(3px) scale(0.98); }
-  100% { transform: translateY(0) scale(1); }
-}
-
-/* ---------- Navigation ---------- */
-.mono-nav { margin-top: 3rem; }
-.mono-nav-btn {
-  border-radius: 999px;
-  padding: 0.8rem 1rem;
-  font-size: 0.64rem;
-  letter-spacing: 0.025em;
-}
-
-/* ---------- Titres de section ---------- */
-.mono-section-intro {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
-.mono-section-intro p {
-  color: rgb(var(--mono-accent));
-  font: 500 0.65rem 'JetBrains Mono', monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  margin-bottom: 0.65rem;
-}
-.mono-section-intro h2 {
-  font: 500 clamp(2.3rem, 4vw, 3.7rem) / 1 'Newsreader', Georgia, serif;
-  letter-spacing: -0.035em;
-}
-.mono-section-intro > span {
-  color: rgb(var(--mono-muted));
-  font: 0.7rem 'JetBrains Mono', monospace;
-}
-
-/* ---------- Liste & lecteur d'articles ---------- */
-.mono-card-title {
-  font-size: 1.32rem;
-  line-height: 1.22;
-}
-.mono-reader {
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.06);
-  overflow-wrap: anywhere;
-}
-.mono-reader :is(pre, .katex, .katex-display) {
-  overflow-wrap: normal;
-}
-.mono-reader-title {
-  font-size: clamp(2rem, 3vw, 2.8rem);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-}
-
-/* ---------- Corps des articles (Markdown) ---------- */
-.mono-prose {
-  line-height: 1.8;
-  color: rgb(var(--mono-ink) / 0.86);
-}
-.mono-prose > * + * { margin-top: 1rem; }
-.mono-prose :is(h2, h3, h4) {
-  font-family: 'Newsreader', Georgia, serif;
-  font-weight: 500;
-  line-height: 1.3;
-  color: rgb(var(--mono-ink));
-  margin-top: 1.75rem;
-}
-.mono-prose h2 { font-size: 1.5rem; }
-.mono-prose h3 { font-size: 1.15rem; }
-.mono-prose h4 { font-size: 1.05rem; }
-.mono-prose strong { color: rgb(var(--mono-ink)); font-weight: 600; }
-.mono-prose a {
-  color: rgb(var(--mono-accent));
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.mono-prose ul { list-style: disc; padding-left: 1.25rem; }
-.mono-prose ol { list-style: decimal; padding-left: 1.25rem; }
-.mono-prose blockquote {
-  border-left: 2px solid rgb(var(--mono-accent));
-  padding-left: 1rem;
-  font-style: italic;
-  color: rgb(var(--mono-muted));
-}
-.mono-prose :not(pre) > code {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.85em;
-  padding: 0.1em 0.35em;
-  border-radius: 0.25rem;
-  background: rgb(var(--mono-surface));
-  border: 1px solid rgb(var(--mono-line));
-}
-.mono-prose pre {
-  padding: 1rem;
-  border-radius: 0.25rem;
-  background: #18181b;
-  color: #f4f4f5;
-  border: 1px solid #27272a;
-  font: 0.75rem/1.6 'JetBrains Mono', monospace;
-  overflow-x: auto;
-}
-.mono-prose .math-block {
-  padding: 0.75rem;
-  border-radius: 0.25rem;
-  background: rgb(var(--mono-surface) / 0.7);
-  border: 1px solid rgb(var(--mono-line));
-  overflow-x: auto;
-}
-
-/* ---------- Mobile ---------- */
-@media (max-width: 767px) {
-  .mono-title { font-size: clamp(3.8rem, 16vw, 6rem); }
-  .mono-section-intro { flex-direction: column; align-items: flex-start; }
-}
-@media (max-width: 639px) {
-  .mono-title { font-size: clamp(3.5rem, 16vw, 5.5rem); margin: 1.25rem 0 1.5rem; }
-  .mono-subtitle { font-size: 1rem; line-height: 1.7; }
-  .mono-link-pill { min-height: 2.75rem; }
-  .mono-arcade summary { min-height: 3rem; line-height: 1.5; }
-  .mono-chip-card { padding: 0.75rem; }
-  .mono-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 2rem;
-  }
-  .mono-nav-btn {
-    min-height: 3rem;
-    justify-content: center;
-    text-align: center;
-    line-height: 1.4;
-    padding: 0.7rem 0.8rem;
-  }
-  .mono-reader-title { font-size: clamp(1.8rem, 8vw, 2.4rem); }
-}
-@media (max-width: 360px) {
-  .mono-nav { grid-template-columns: 1fr; }
-}
-
-/* Arcade 221 : une aventure chaleureuse, inspirée des couleurs du village. */
-.mono-arcade {
-  border: 2px solid #a6531b;
-  border-radius: 18px;
-  background: #28150f;
-  box-shadow: 0 18px 45px rgb(17 8 3 / 30%), inset 0 1px #f9b647;
-}
-.mono-arcade summary {
+/* Planche : la cuvette laissée par la plaque dans le papier */
+.mono-plate {
   position: relative;
-  min-height: 4.4rem;
-  padding: 1rem 1.3rem;
-  color: #ffdfaa;
-  background: linear-gradient(115deg, #35180f, #5b2812 56%, #32190f);
-  border-bottom: 3px solid #e08a20;
+  display: block;
+  background: var(--mono-shade);
+  box-shadow:
+    inset 1px 1px 3px rgb(0 0 0 / 0.2),
+    inset -1px -1px 0 rgb(255 255 255 / 0.5);
 }
-.mono-arcade summary::before,
-.mono-arcade-hud::before {
-  content: '';
-  position: absolute;
-  left: 0; right: 0; top: 0;
-  height: 5px;
-  background: repeating-linear-gradient(135deg, #fbbd38 0 5px, #a83c17 5px 10px, #13a6a3 10px 15px, #51200e 15px 20px);
-  pointer-events: none;
+html.mono-metal .mono-plate {
+  box-shadow:
+    inset 1px 1px 4px rgb(0 0 0 / 0.7),
+    inset -1px -1px 0 rgb(255 255 255 / 0.09);
 }
-.mono-arcade-summary-title { letter-spacing: .1em; }
-.mono-arcade-summary-title strong { color: #ffcc48; text-shadow: 0 2px #71350e; }
-.mono-arcade-summary-icon { color: #ffcf46; text-shadow: 0 0 12px #ff8c1a; }
-.mono-arcade-summary-action {
-  padding: .5rem .8rem;
-  color: #41200b;
-  background: #ffc84c;
-  border: 1px solid #ffdf82;
-  border-radius: 999px;
-  font-weight: 800;
-  box-shadow: 0 3px 0 #9c4b0c;
-}
-.mono-arcade summary:hover .mono-arcade-summary-action { background: #ffe078; }
-.mono-arcade-hud {
-  gap: .6rem clamp(.8rem, 2vw, 2rem);
-  padding: .85rem 1.2rem .7rem;
-  background: linear-gradient(100deg, #29170f, #392014 55%, #211b1a);
-  border-bottom: 3px solid #bf681a;
-  box-shadow: inset 0 -1px #ffc954;
-}
-.mono-arcade-stat { gap: .25rem; }
-.mono-arcade-stat small { color: #ffc85c; font-weight: 700; letter-spacing: .07em; }
-.mono-arcade-stat b { color: #fff5da; text-shadow: 0 2px #5f2b12; }
-.mono-arcade-stat i { color: #d3b794; }
-.mono-arcade-stat .mono-arcade-hearts { color: #ff6b65; }
-.mono-arcade-combo { color: #38200b; background: #ffce49; border: 1px solid #fff1aa; border-radius: 999px; }
-.mono-arcade-hud-btn {
-  min-width: 2.6rem; min-height: 2.5rem;
-  color: #ffdc79; background: #533016;
-  border: 2px solid #d68b27; border-radius: 9px;
-}
-.mono-arcade-hud-btn:hover { background: #8a4717; }
-.mono-arcade-progress { height: 4px; background: #61351b; }
-.mono-arcade-progress-bar { background: linear-gradient(90deg, #ff9d21, #ffe06c, #26d9ba); box-shadow: 0 0 8px #ffd864; }
-.mono-arcade-canvas { background: #f5a944; }
-.mono-arcade-overlay {
-  padding: 1rem;
-  background: radial-gradient(ellipse at center, rgb(62 29 17 / 78%), rgb(25 16 18 / 94%));
-}
-.mono-arcade-overlay-title {
-  background-image: linear-gradient(90deg, rgb(48 19 8 / 22%), rgb(37 20 22 / 40%)), var(--arcade-village);
-  background-position: center;
-  background-size: cover;
-}
-.mono-arcade-overlay::before {
-  inset: 2%;
-  border: 2px solid rgb(255 203 87 / 65%);
-  border-radius: 10px;
-  background: none;
-  box-shadow: inset 0 0 0 3px rgb(86 39 15 / 45%);
-}
-.mono-arcade-overlay-title::after {
-  content: '';
-  position: absolute;
-  left: 2%; bottom: 0;
-  width: 27%; height: 83%;
-  background: var(--arcade-explorer) center bottom / contain no-repeat;
-  filter: drop-shadow(0 8px 6px rgb(49 23 9 / 45%));
-  pointer-events: none;
-}
-.mono-arcade-overlay-content {
-  z-index: 1;
-  gap: clamp(.4rem, 1.2cqw, .9rem);
-  max-width: min(75%, 42rem);
-  padding: clamp(.8rem, 2.4cqw, 1.6rem) clamp(1rem, 3cqw, 2rem);
-  color: #fff7e0;
-  background: linear-gradient(155deg, rgb(68 31 17 / 94%), rgb(38 24 23 / 94%));
-  border: 2px solid #e99a31;
-  border-radius: 16px;
-  box-shadow: 0 6px 0 rgb(98 45 15 / 70%), 0 14px 28px rgb(40 16 4 / 35%), inset 0 1px rgb(255 222 140 / 35%);
-}
-.mono-arcade-eyebrow { color: #73ead2; font-weight: 700; letter-spacing: .16em; }
-.mono-arcade-heading { color: #fff1ce; text-shadow: 3px 4px 0 #994116, 0 0 20px rgb(255 168 46 / 30%); }
-.mono-arcade-heading em { color: #ffcc49; }
-.mono-arcade-description { color: #ffecd0; }
-.mono-arcade-controls { color: #f5d5ad; }
-.mono-arcade-btn {
-  color: #4b260b;
-  background: linear-gradient(#ffe176, #ffb925);
-  border: 2px solid #ffeb9c;
-  border-radius: 999px;
-  box-shadow: 0 4px 0 #ac5510, 0 8px 22px rgb(255 165 34 / 30%);
-  text-transform: uppercase;
-}
-.mono-arcade-btn:hover { filter: brightness(1.12); }
-.mono-arcade-start-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .45rem; }
-.mono-arcade-monkey-btn { background: linear-gradient(#9de5ca, #55c29a); border-color: #c2f7df; box-shadow: 0 4px 0 #348b69; }
-.mono-arcade-pad { background: linear-gradient(#492314, #29170f); }
-.mono-arcade-key { color: #ffe5a0; background: #713719; border: 2px solid #d7892b; border-radius: 12px; box-shadow: 0 3px 0 #31170d; }
-.mono-arcade-key-jump { color: #54200c; background: #ffc44c; border-color: #ffe58b; }
-.mono-arcade-key:active { background: #ffdf76; color: #4e250d; transform: translateY(2px); }
-@container (max-width: 520px) {
-  .mono-arcade-overlay { padding: .25rem; }
-  .mono-arcade-overlay-content { max-width: 80%; padding: .4rem .7rem; gap: .2rem; border-radius: 9px; }
-  .mono-arcade-overlay-title::after { width: 23%; height: 65%; left: 0; }
-  .mono-arcade-eyebrow { font-size: .44rem; }
-  .mono-arcade-heading { font-size: clamp(.7rem, 4cqw, 1.25rem); }
-  .mono-arcade-description, .mono-arcade-controls { font-size: clamp(.5rem, 1.8cqw, .65rem); line-height: 1.2; }
-  .mono-arcade-btn { padding: .35rem .7rem; font-size: .48rem; }
-}
-@media (max-width: 639px) {
-  .mono-arcade { border-radius: 12px; }
-  .mono-arcade summary { padding: .8rem; }
-  .mono-arcade-hud { gap: .55rem .75rem; padding: .7rem .6rem .55rem; }
-  .mono-arcade-hud-btn { min-width: 2.5rem; min-height: 2.5rem; }
+.mono-plate canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-/* Les illustrations profitent du canevas haute resolution ; la simulation reste en 320 x 180. */
-.mono-arcade canvas { image-rendering: auto; }
+@media (max-width: 700px) {
+  .theme-monographie {
+    font-size: 1.125rem;
+  }
+}
+@media print {
+  .mono-head,
+  .mono-sheet,
+  .mono-relief,
+  .mono-edge,
+  .mono-colophon,
+  .mono-toast {
+    display: none !important;
+  }
+  .mono-page {
+    padding-top: 0 !important;
+  }
+}

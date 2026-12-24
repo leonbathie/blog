@@ -1,154 +1,180 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { articles, categories, monthLabel, profile } from '../../../content/index.js'
-import RichText from '../../../components/RichText.vue'
-import { LAB_MODULES } from '../labs.js'
+import { useRoute, useRouter } from 'vue-router'
+import PageLink from '../../../components/PageLink.vue'
+import { plain, wordsOf } from '../../../core/reading.js'
+import { objectOf } from '../objects.js'
+import { content, count, month, num, t, typeset } from '../text.js'
+import ObjectPlate from './ObjectPlate.vue'
 
-const props = defineProps({
-  selected: { type: Object, default: null },
-  filter: { type: String, default: 'all' },
-  query: { type: String, default: '' },
+/** Tous les articles, par domaine (dans l'adresse) ou par mot */
+const route = useRoute()
+const router = useRouter()
+const domain = computed(() => {
+  const asked = String(route.query.domaine ?? '')
+  return content.value.categories.some((c) => c.id === asked) ? asked : ''
 })
-const emit = defineEmits(['select', 'update:filter', 'update:query', 'copy-bibtex', 'open-lab'])
+const choose = (id) => router.replace({ query: id ? { domaine: id } : {} })
 
-const chips = [
-  { id: 'all', label: `ALL (${articles.length})` },
-  ...categories.map((c) => ({ id: c.id, label: c.label.toUpperCase() })),
-]
-
-const filtered = computed(() => {
-  const q = props.query.trim().toLowerCase()
-  return articles.filter(
-    (a) =>
-      (props.filter === 'all' || a.category === props.filter) &&
-      (!q || [a.title, a.abstract, a.tag, a.metrics].some((text) => text.toLowerCase().includes(q))),
-  )
+const query = ref('')
+const articles = computed(() => {
+  const words = plain(query.value).split(/\s+/).filter(Boolean)
+  return content.value.articles
+    .filter((article) => !domain.value || article.category === domain.value)
+    .filter((article) => words.every((word) => wordsOf(article).some(({ key }) => key.includes(word))))
 })
-
-const labCta = computed(() => LAB_MODULES.find((m) => m.id === props.selected?.lab) ?? null)
-
-const reader = ref(null)
-function pick(slug) {
-  emit('select', slug)
-  if (window.matchMedia('(max-width: 1023px)').matches) {
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    reader.value?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
-  }
+const found = computed(() => {
+  const q = query.value.trim()
+  if (!q) return ''
+  const n = articles.value.length
+  return n > 1 ? t('articles.found', { n: num(n), q }) : t(n ? 'articles.one' : 'articles.none', { q })
+})
+function reset() {
+  query.value = ''
+  choose('')
 }
+const domainOf = (article) => content.value.categories.find((c) => c.id === article.category)?.label
 </script>
 
 <template>
-  <main class="pt-8 pb-8 sm:pt-10">
-    <div class="mono-section-intro">
-      <div>
-        <p>Journal de recherche · 01</p>
-        <h2 class="text-mono-ink">À la une du laboratoire.</h2>
-      </div>
-      <span>IA vocale / Sécurité / Industrie</span>
-    </div>
+  <section class="mono-wrap mono-articles">
+    <h1 class="mono-hidden">{{ t('articles.title') }}</h1>
+    <p class="mono-lead">{{ t('articles.lead', { count: count(content.articles.length) }) }}</p>
 
-    <!-- Filtres & recherche -->
-    <div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-      <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
-        <span class="mr-1 text-mono-muted">FILTRER :</span>
-        <button
-          v-for="chip in chips"
-          :key="chip.id"
-          type="button"
-          class="min-h-[2.25rem] rounded-full border px-3 py-1.5 transition"
-          :class="filter === chip.id ? 'border-mono-accent bg-mono-accent/10 text-mono-accent' : 'border-mono-line text-mono-muted hover:text-mono-ink'"
-          :aria-pressed="filter === chip.id"
-          @click="emit('update:filter', chip.id)"
-        >
-          {{ chip.label }}
-        </button>
+    <div class="mono-sift">
+      <div class="mono-choices" role="group" :aria-label="t('articles.filter')">
+        <button type="button" class="mono-btn" :aria-pressed="!domain" @click="choose('')">{{ t('articles.all') }}</button>
+        <button v-for="c in content.categories" :key="c.id" type="button" class="mono-btn" :aria-pressed="domain === c.id" @click="choose(c.id)">{{ c.label }}</button>
       </div>
-      <input
-        :value="query"
-        type="search"
-        placeholder="Rechercher (Whisper, MCP, MTBF, Fault...)"
-        aria-label="Rechercher un article"
-        class="w-full rounded-full border border-mono-line bg-mono-surface px-4 py-2.5 font-mono text-base text-mono-ink placeholder:text-mono-muted focus:border-mono-accent focus:outline-none sm:w-64 sm:text-xs"
-        @input="emit('update:query', $event.target.value)"
-      />
+      <input v-model="query" type="search" class="mono-input" :placeholder="t('articles.search')" :aria-label="t('articles.search')" />
     </div>
+    <p class="mono-sift__found" role="status">{{ found }}</p>
 
-    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-      <!-- Liste -->
-      <div class="min-w-0 space-y-3 lg:col-span-5">
-        <button
-          v-for="a in filtered"
-          :key="a.slug"
-          type="button"
-          class="block w-full rounded-xl border p-5 text-left transition hover:-translate-y-0.5"
-          :class="a.slug === selected?.slug ? 'border-mono-accent bg-mono-accent/5 shadow-sm' : 'border-mono-line bg-mono-panel/40 hover:border-mono-muted'"
-          @click="pick(a.slug)"
-        >
-          <span class="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-mono-muted">
-            <span :class="a.slug === selected?.slug ? 'font-semibold text-mono-accent' : ''">{{ a.id }} // {{ monthLabel(a.date) }}</span>
-            <span class="shrink-0">{{ a.readTime }} MIN READ</span>
+    <ol class="mono-catalogue">
+      <li v-for="article in articles" :key="article.slug">
+        <PageLink class="mono-entry" :to="{ name: 'article', params: { slug: article.slug } }">
+          <ObjectPlate :name="objectOf(article)" />
+          <span class="mono-entry__text">
+            <h2 class="mono-h3">{{ typeset(article.title) }}</h2>
+            <span>{{ typeset(article.abstract) }}</span>
           </span>
-          <span class="mono-card-title block font-serif font-medium text-mono-ink">{{ a.title }}</span>
-          <span class="mt-2 line-clamp-2 block text-xs leading-relaxed text-mono-muted">{{ a.abstract }}</span>
-          <span v-if="a.metrics" class="mt-3 block border-t border-mono-line/60 pt-2 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-            {{ a.metrics }}
+          <span class="mono-note mono-entry__facts">
+            <span>{{ month(article.date) }}</span>
+            <span>{{ domainOf(article) }}</span>
+            <span>{{ t('reader.minutes', { n: article.readTime }) }}</span>
           </span>
-        </button>
-        <div v-if="!filtered.length" class="rounded border border-dashed border-mono-line p-6 font-mono text-xs text-mono-muted">
-          Aucun rapport ne correspond à cette requête.
-        </div>
-      </div>
-
-      <!-- Lecteur -->
-      <article
-        v-if="selected"
-        ref="reader"
-        class="mono-reader min-w-0 scroll-mt-16 rounded-2xl border border-mono-line bg-mono-panel p-5 sm:p-8 lg:col-span-7"
-      >
-        <div class="mb-6 border-b border-mono-line pb-5">
-          <div class="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-mono-accent">
-            <span>{{ selected.tag }}</span>
-            <div class="flex items-center gap-2">
-              <button
-                type="button"
-                class="rounded border border-mono-line bg-mono-surface px-2 py-0.5 text-mono-ink/80 transition hover:border-mono-accent"
-                title="Copier la citation BibTeX"
-                @click="emit('copy-bibtex')"
-              >
-                [Cite BibTeX]
-              </button>
-              <span class="rounded border border-mono-line bg-mono-surface px-2 py-0.5 text-mono-muted">ID: {{ selected.id }}</span>
-            </div>
-          </div>
-          <h2 class="mono-reader-title font-serif font-medium text-mono-ink">{{ selected.title }}</h2>
-          <div class="mt-4 rounded border-l-2 border-mono-accent bg-mono-surface/60 p-3.5 font-serif text-xs italic text-mono-ink/80 sm:text-sm">
-            <strong>Abstract —</strong> {{ selected.abstract }}
-          </div>
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-mono-muted">
-            <span>AUTEUR : {{ profile.name.toUpperCase() }} ({{ profile.city.toUpperCase() }})</span>
-            <span v-if="selected.metrics">{{ selected.metrics }}</span>
-          </div>
-        </div>
-
-        <div class="mono-prose text-sm sm:text-base" v-html="selected.html" />
-
-        <button
-          v-if="labCta"
-          type="button"
-          class="mt-6 rounded border border-mono-accent bg-mono-accent/10 px-3 py-1.5 text-left font-mono text-xs text-mono-accent transition hover:bg-mono-accent hover:text-white dark:hover:text-zinc-950"
-          @click="emit('open-lab', labCta.id)"
-        >
-          → <RichText :text="labCta.cta" />
-        </button>
-
-        <div class="mt-8 border-t border-mono-line pt-4">
-          <div class="mb-2 flex items-center justify-between gap-2 font-mono text-[11px] text-mono-muted">
-            <span>ENTRÉE BIBTEX POUR CITATION ACADÉMIQUE</span>
-            <button type="button" class="shrink-0 text-mono-accent hover:underline" @click="emit('copy-bibtex')">Copier BibTeX ⎘</button>
-          </div>
-          <pre class="overflow-x-auto rounded border border-mono-line bg-mono-surface/60 p-3 font-mono text-[11px] text-mono-muted">{{ selected.bibtex }}</pre>
-        </div>
-      </article>
-    </div>
-  </main>
+        </PageLink>
+      </li>
+    </ol>
+    <button v-if="!articles.length" type="button" class="mono-btn" @click="reset">{{ t('articles.reset') }}</button>
+  </section>
 </template>
+
+<style>
+.mono-sift {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-top: 34px;
+}
+.mono-sift > .mono-link {
+  padding-block: 7px;
+}
+.mono-choices {
+  display: flex;
+  flex-wrap: wrap;
+}
+.mono-choices .mono-btn {
+  margin: 0 -1px -1px 0;
+}
+.mono-input {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 400px;
+  height: 46px;
+  padding: 4px 2px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--mono-ink);
+  background: none;
+  color: inherit;
+  font: italic 1.1875rem/1.3 var(--mono-text);
+}
+.mono-input::placeholder {
+  color: var(--mono-soft);
+  opacity: 1;
+}
+.theme-monographie .mono-input:focus-visible {
+  outline: none;
+  border-bottom: 2px solid var(--mono-red);
+}
+.mono-sift__found {
+  min-height: 1.6em;
+  margin-top: 14px;
+  font-style: italic;
+}
+.mono-catalogue > li {
+  border-top: 1px solid var(--mono-hair);
+}
+.mono-entry {
+  display: grid;
+  grid-template-columns: minmax(170px, 3fr) 8fr minmax(150px, 2fr);
+  gap: clamp(20px, 3vw, 48px);
+  padding-block: 30px 32px;
+}
+.mono-entry__text {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  max-width: 41em;
+}
+.mono-entry h2 {
+  font-size: clamp(1.5rem, 2.3vw, 2.125rem);
+  font-weight: 500;
+  transition: color 0.2s;
+}
+.mono-entry:hover h2 {
+  color: var(--mono-red);
+}
+.mono-entry__facts {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+}
+@media (max-width: 860px) {
+  .mono-entry {
+    grid-template-columns: minmax(110px, 2fr) 5fr;
+    gap: 10px 20px;
+  }
+  .mono-entry .mono-object {
+    align-self: start;
+    grid-row: span 2;
+  }
+  .mono-entry__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 16px;
+  }
+}
+@media (max-width: 560px) {
+  .mono-choices {
+    width: 100%;
+  }
+  .mono-choices .mono-btn {
+    flex: 1 1 40%;
+  }
+  .mono-entry {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px 16px;
+  }
+  .mono-entry__text > span {
+    display: none;
+  }
+  .mono-entry h2 {
+    font-size: 1.3rem;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+}
+</style>

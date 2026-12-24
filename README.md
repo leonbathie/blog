@@ -14,7 +14,7 @@ Huit formes existent aujourd'hui :
 
 | № | Forme               | Apparence                                                                     |
 |---|---------------------|-------------------------------------------------------------------------------|
-| 1 | `monographie`       | Carnet de recherche éditorial (papier / obsidienne), labo, jeu « Arcade 221 » |
+| 1 | `monographie`       | Un livre gravé : des planches au trait sculptées dans le navigateur, sur papier ou sur plaque, et le jeu « Arcade 221 » en frontispice |
 | 2 | `cyberdeck`         | Poste de pilotage spatial : noyau WebGL Three.js, labo cyber, arène           |
 | 3 | `planche`           | Planche de bureau d'études : papier millimétré, cartouche, tirage ou cyanotype |
 | 4 | `mission`           | Contrôle de mission : radar orbital, télémétrie, essaim MCP, terminal Ctrl+K  |
@@ -79,6 +79,36 @@ d'essai vivent dans `src/core/lab-math.js`, et chaque forme n'écrit que sa pré
 (courbe, chronogramme, tableau…). Une correction de physique ou de linguistique se fait
 donc à un seul endroit et profite à toutes les formes.
 
+### Ce que les formes partagent
+
+Avant d'écrire une forme, regardez ce qui existe déjà dans `src/core/` :
+
+```
+pages.js       changer de page avec une transition, et rendre son défilement à Précédent
+canvas.js      une toile nette, dessinée seulement quand elle est visible et qu'elle change
+gpu.js         WebGL2 : la machine en est-elle capable ? compiler sans figer la page
+motion.js      défilement, mouvement réduit, et les petits calculs de math.js
+reading.js     les mots, le sommaire et le texte bien composé d'un article
+typography.js  textes FR/EN d'une forme, nombres, dates, apostrophes et espaces insécables
+```
+
+### La forme Monographie, un livre gravé
+
+Toutes ses images sont des lignes parallèles qu'un relief écarte, comme sur les médailles
+et les billets du XIXe siècle. Aucune n'est un fichier : les reliefs sont sculptés dans la
+page, puis gravés par la carte graphique.
+
+```
+objects.js    les objets sculptés (micro, puce, bouteilles, lièvre, cadenas…)
+relief.js     l'outillage du sculpteur : ellipsoïdes, pièces tournées, dalles, lettres, images
+sculptor.js   le fil séparé où tournent ces calculs ; workshop.js y passe les commandes
+burin.js      la gravure en WebGL2 ; etching.js fait de même sans carte graphique
+print.js      une seule presse pour toutes les petites gravures, et le choix papier ou plaque
+plate.js      la planche en tête de chaque page
+```
+
+Pour illustrer un article, donnez à son champ `icon` le nom d'un objet de `objects.js`.
+
 ### « Arcade 221 », le jeu de la forme Monographie
 
 Un vrai jeu de plateforme, terminable : huit salles, trois vies, un terminal à
@@ -100,6 +130,7 @@ brièvement aux sauts, aux puces et aux chutes. Il vit dans
 levels.js   les salles, posées par coordonnée, + validateLevels()
 engine.js   la logique : physique, collisions, vies, score — sans aucun DOM
 render.js   le dessin sur canevas, 480 × 272 pixels logiques agrandis
+text.js     ses textes, en français et en anglais
 ```
 
 Le moteur ne touche ni au DOM ni au canevas, et il est **déterministe** : à
@@ -271,8 +302,8 @@ src/content/projects.en.js              dépôts, systèmes et nœuds de calcul
 
 Tout ce qui n'est pas traduit reste en français. Un article dont le fichier anglais n'a
 qu'un en-tête garde son texte français, et la page le signale au lecteur. Les textes
-d'interface sont dans `src/themes/leontechlab/i18n.js`. Les formes Évolution et Trame
-suivent aussi la langue de l'appareil (voir plus bas). Les autres formes restent en français.
+d'interface sont dans `src/themes/leontechlab/i18n.js`. Les formes Monographie,
+Évolution et Trame suivent aussi la langue de l'appareil. Les autres restent en français.
 
 ### La forme Évolution (1991 → 2050)
 

@@ -31,7 +31,9 @@
   padding: 0.35rem 0;
 }
 
-/* Respect du réglage système « réduire les animations » */
+/* Respect du réglage système « réduire les animations ».
+   Aucune transition, plutôt qu'une très courte : posée sur chaque élément, elle ferait passer un
+   changement de couleur d'un parent à ses enfants l'un après l'autre, image par image. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -39,6 +41,6 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
   }
 }

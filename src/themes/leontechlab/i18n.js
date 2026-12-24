@@ -521,7 +521,7 @@ const DICT = {
     },
     // Noms et résumés des formes du blog (le registre src/themes/index.js est en français)
     themes: {
-      monographie: ['Monograph', 'Editorial research notebook (paper / obsidian), interactive lab and 8-bit mini-game.'],
+      monographie: ['Monograph', 'An engraved book: every page opens on a plate of parallel lines, sculpted in the browser.'],
       cyberdeck: ['Cyber-deck 3D', 'Space cockpit: Three.js WebGL core, cyber lab and drone arena.'],
       planche: ['Technical drawing', 'Engineering drawing board: graph paper, title block and dimensions, print or cyanotype.'],
       mission: ['Mission Control', 'Flight control station: orbital radar, telemetry, MCP swarm and mission terminal.'],

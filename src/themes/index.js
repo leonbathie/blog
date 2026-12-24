@@ -17,9 +17,9 @@ export const themes = [
     id: 'monographie',
     name: 'Monographie',
     date: '2026-11',
-    summary: 'Carnet de recherche éditorial (papier / obsidienne), labo interactif et mini-jeu 8-bit.',
+    summary: 'Un livre gravé : chaque page s’ouvre sur une planche faite de lignes parallèles, sculptée dans le navigateur.',
     fonts:
-      'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Press+Start+2P&display=swap',
+      'https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;700&family=Libertinus+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Playfair:ital,opsz,wght@0,5..1200,300..900;1,5..1200,300..900&family=Press+Start+2P&display=swap',
     integratedSwitcher: true,
     load: () => import('./monographie/Theme.vue'),
   },

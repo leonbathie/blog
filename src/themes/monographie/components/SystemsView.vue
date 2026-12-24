@@ -1,119 +1,166 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { infrastructure, profile, repoCategories, repos, systems } from '../../../content/index.js'
+import RichText from '../../../components/RichText.vue'
+import { plain } from '../../../core/reading.js'
+import { content, num, t, typeset } from '../text.js'
+import ObjectPlate from './ObjectPlate.vue'
 
-/* Dépôts GitHub, filtrables par domaine */
-const cat = ref('all')
-const chips = [
-  { id: 'all', label: `TOUS (${repos.length})` },
-  ...repoCategories.map((c) => ({ id: c.id, label: c.label.toUpperCase() })),
-]
-const shown = computed(() => (cat.value === 'all' ? repos : repos.filter((r) => r.cat === cat.value)))
-const labelOf = (id) => repoCategories.find((c) => c.id === id)?.label ?? id
-
-const BADGES = {
-  emerald: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  sky: 'border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400',
-  amber: 'border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  purple: 'border-purple-500/20 bg-purple-500/10 text-purple-600 dark:text-purple-400',
-}
-const DOTS = {
-  emerald: 'text-emerald-500',
-  sky: 'text-sky-500',
-  amber: 'text-amber-500',
-  purple: 'text-purple-500',
-}
+/** Les projets : un index alphabétique, comme à la fin d'un livre, puis les systèmes et les machines */
+const category = ref('')
+const index = computed(() => {
+  const groups = new Map()
+  const repos = content.value.repos.filter((repo) => !category.value || repo.cat === category.value)
+  for (const repo of [...repos].sort((a, b) => plain(a.name).localeCompare(plain(b.name)))) {
+    const letter = repo.name[0].toUpperCase()
+    if (!groups.has(letter)) groups.set(letter, [])
+    groups.get(letter).push(repo)
+  }
+  return [...groups]
+})
+const OBJECTS = ['horn', 'gauge', 'lock', 'satellite']
+/** « SYS-01 // TARO LEARNING » → « Taro learning » n'aurait pas de sens : on garde le nom, sans le code */
+const nameOf = (code) => code.split(/\/\/|:/).at(-1).trim()
 </script>
 
 <template>
-  <section class="py-8">
-    <div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div>
-        <h2 class="font-serif text-2xl text-mono-ink sm:text-3xl">Systèmes Déployés, Modèles &amp; Pipelines</h2>
-        <p class="mt-1 font-mono text-sm text-mono-muted">
-          Briques logicielles, infrastructures auto-hébergées et corpus linguistiques en production.
-        </p>
+  <div>
+    <section class="mono-wrap">
+      <h1 class="mono-hidden">{{ t('projects.title') }}</h1>
+      <p class="mono-lead">{{ t('projects.lead', { n: num(content.repos.length) }) }}</p>
+      <div class="mono-sift">
+        <div class="mono-choices" role="group" :aria-label="t('projects.filter')">
+          <button type="button" class="mono-btn" :aria-pressed="!category" @click="category = ''">{{ t('projects.all') }}</button>
+          <button v-for="c in content.repoCategories" :key="c.id" type="button" class="mono-btn" :aria-pressed="category === c.id" @click="category = c.id">{{ c.label }}</button>
+        </div>
+        <a class="mono-link" :href="`${content.profile.links.github}?tab=repositories`" target="_blank" rel="noopener">{{ t('projects.profile') }}</a>
       </div>
-      <div class="flex items-center gap-2 self-start rounded border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 font-mono text-xs text-emerald-600 dark:text-emerald-400 sm:self-auto">
-        <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-        <span>{{ systems.length }}/{{ systems.length }} SYSTÈMES OPÉRATIONNELS</span>
-      </div>
-    </div>
 
-    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-      <div
-        v-for="sys in systems"
-        :key="sys.code"
-        class="flex min-w-0 flex-col justify-between rounded-lg border border-mono-line bg-mono-surface/40 p-5 sm:p-6"
-      >
-        <div>
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-mono-muted">
-            <span class="font-semibold text-mono-accent">{{ sys.code }}</span>
-            <span class="rounded border px-2 py-0.5" :class="BADGES[sys.tone]">{{ sys.status }}</span>
+      <h2 class="mono-hidden">{{ t('projects.index') }}</h2>
+      <dl class="mono-index">
+        <div v-for="[letter, repos] in index" :key="letter" class="mono-index__group">
+          <span class="mono-index__letter" aria-hidden="true">{{ letter }}</span>
+          <div v-for="repo in repos" :key="repo.name" class="mono-index__entry">
+            <dt>
+              <a :href="repo.url" target="_blank" rel="noopener">{{ repo.name }}</a>
+            </dt>
+            <dd>
+              {{ typeset(repo.desc) }}
+              <span class="mono-note">{{ repo.lang }}<template v-if="!repo.public">, {{ t('projects.private') }}</template><template v-if="repo.site">, <a class="mono-link" :href="repo.site" target="_blank" rel="noopener">{{ t('projects.site') }}</a></template></span>
+            </dd>
           </div>
-          <h3 class="font-serif text-xl font-medium text-mono-ink">{{ sys.title }}</h3>
-          <p class="mt-2 text-sm leading-relaxed text-mono-muted">{{ sys.text }}</p>
         </div>
-        <div class="mt-6 flex flex-wrap gap-x-2 gap-y-1 border-t border-mono-line pt-4 font-mono text-[11px] text-mono-muted">
-          <template v-for="(item, i) in sys.stack" :key="item">
-            <span v-if="i">•</span><span>{{ item }}</span>
-          </template>
-        </div>
-      </div>
-    </div>
+      </dl>
+    </section>
 
-    <!-- Dépôts GitHub -->
-    <div class="mt-12 mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-      <div>
-        <h2 class="font-serif text-2xl text-mono-ink sm:text-3xl">Dépôts GitHub</h2>
-        <a
-          :href="`${profile.links.github}?tab=repositories`"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="mt-1 inline-block font-mono text-sm text-mono-accent hover:underline"
-        >github.com/{{ profile.handle }} ↗</a>
-      </div>
-      <div class="flex flex-wrap items-center gap-2 font-mono text-xs" role="group" aria-label="Filtrer les dépôts">
-        <button
-          v-for="chip in chips"
-          :key="chip.id"
-          type="button"
-          class="min-h-[2.25rem] rounded-full border px-3 py-1.5 transition"
-          :class="cat === chip.id ? 'border-mono-accent bg-mono-accent/10 text-mono-accent' : 'border-mono-line text-mono-muted hover:text-mono-ink'"
-          :aria-pressed="cat === chip.id"
-          @click="cat = chip.id"
-        >
-          {{ chip.label }}
-        </button>
-      </div>
-    </div>
-    <ul class="grid grid-cols-1 gap-x-8 border-t border-mono-line md:grid-cols-2">
-      <li v-for="repo in shown" :key="repo.name" class="min-w-0 border-b border-mono-line py-4">
-        <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <a :href="repo.url" target="_blank" rel="noopener noreferrer" class="font-serif text-lg text-mono-ink hover:text-mono-accent">{{ repo.name }}</a>
-          <span class="font-mono text-[11px] text-mono-muted">{{ repo.lang }} · {{ repo.public ? 'public' : 'privé' }}</span>
-        </div>
-        <p class="mt-1 text-sm leading-relaxed text-mono-muted">{{ repo.desc }}</p>
-        <p class="mt-1.5 font-mono text-[11px] text-mono-muted">
-          {{ labelOf(repo.cat) }}<template v-if="repo.site"> · <a :href="repo.site" target="_blank" rel="noopener noreferrer" class="text-mono-accent hover:underline">Voir en ligne ↗</a></template>
-        </p>
-      </li>
-    </ul>
-
-    <!-- Topologie d'infrastructure -->
-    <div class="mt-12 rounded-lg border border-mono-line bg-mono-panel/60 p-5 sm:p-6">
-      <div class="mb-2 font-mono text-xs uppercase text-mono-accent">// Topologie d'infrastructure &amp; auto-hébergement</div>
-      <h3 class="mb-4 font-serif text-xl text-mono-ink">Architecture des Nœuds de Calcul &amp; Pipelines</h3>
-      <div class="grid grid-cols-1 gap-4 font-mono text-xs sm:grid-cols-3">
-        <div v-for="node in infrastructure" :key="node.node" class="min-w-0 rounded border border-mono-line bg-mono-page p-4">
-          <div class="mb-1 flex flex-wrap items-center justify-between gap-1 text-mono-muted">
-            <span>{{ node.node }}</span>
-            <span :class="DOTS[node.tone]">● {{ node.status }}</span>
+    <section class="mono-wrap mono-part" aria-labelledby="mono-systems">
+      <header class="mono-title">
+        <h2 id="mono-systems" class="mono-h2">{{ t('projects.systems') }}</h2>
+        <p class="mono-note">{{ t('projects.systemsText') }}</p>
+      </header>
+      <ul class="mono-systems">
+        <li v-for="(system, i) in content.systems" :key="system.code">
+          <ObjectPlate :name="OBJECTS[i % OBJECTS.length]" :lines="{ pitch: 4.2, amp: 16 }" />
+          <div>
+            <p class="mono-note">{{ nameOf(system.code) }}</p>
+            <h3 class="mono-h3">{{ typeset(system.title) }}</h3>
+            <RichText tag="p" :text="typeset(system.text)" />
+            <p class="mono-note">{{ system.stack.join(', ') }}</p>
           </div>
-          <div class="font-semibold text-mono-ink">{{ node.title }}</div>
-          <p class="mt-1.5 font-sans text-[11px] text-mono-muted">{{ node.text }}</p>
-        </div>
-      </div>
-    </div>
-  </section>
+        </li>
+      </ul>
+    </section>
+
+    <section class="mono-wrap mono-part" aria-labelledby="mono-machines">
+      <h2 id="mono-machines" class="mono-h2">{{ t('projects.machines') }}</h2>
+      <ul class="mono-machines">
+        <li v-for="node in content.infrastructure" :key="node.node">
+          <h3 class="mono-h3">{{ typeset(node.title) }}</h3>
+          <p class="mono-note">{{ nameOf(node.node) }}</p>
+          <RichText tag="p" :text="typeset(node.text)" />
+        </li>
+      </ul>
+    </section>
+  </div>
 </template>
+
+<style>
+.mono-index {
+  columns: 3 300px;
+  column-gap: clamp(28px, 4vw, 64px);
+  column-rule: 1px solid var(--mono-hair);
+  margin-top: clamp(36px, 4vw, 60px);
+}
+.mono-index__group {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  padding-bottom: 20px;
+}
+.mono-index__letter {
+  grid-row: 1 / span 9;
+  color: var(--mono-red);
+  font: 900 2.6rem/0.86 var(--mono-title);
+}
+.mono-index__entry {
+  grid-column: 2;
+  break-inside: avoid;
+  padding-bottom: 16px;
+  font-size: 1.0625rem;
+  line-height: 1.38;
+}
+.mono-index__entry dt {
+  font-size: 1.25rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mono-index__entry dt a {
+  display: block;
+  margin-block: -6px;
+  padding-block: 6px;
+  transition: color 0.2s;
+}
+.mono-index__entry dt a:hover {
+  color: var(--mono-red);
+}
+.mono-index__entry .mono-note {
+  display: block;
+  font-size: 1rem;
+  font-style: italic;
+}
+.mono-systems {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(40px, 5vw, 76px) clamp(28px, 4vw, 64px);
+}
+.mono-systems li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 18px;
+}
+.mono-systems li > div {
+  display: grid;
+  gap: 8px;
+}
+.mono-systems .mono-object {
+  aspect-ratio: 16 / 9;
+}
+.mono-machines {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 34px clamp(24px, 4vw, 64px);
+  margin-top: 34px;
+}
+.mono-machines li {
+  padding-top: 20px;
+  border-top: 1px solid var(--mono-ink);
+}
+.mono-machines p + p {
+  margin-top: 10px;
+}
+@media (max-width: 860px) {
+  .mono-systems,
+  .mono-machines {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

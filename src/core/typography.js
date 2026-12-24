@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { contentIn } from '../content/index.js'
 import { lang, setLang } from './i18n.js'
-import { nbsp } from './reading.js'
+import { curly, nbsp } from './reading.js'
 
 /**
  * Écrire juste, en français et en anglais : textes d'interface, nombres, dates et espaces.
@@ -9,8 +9,8 @@ import { nbsp } from './reading.js'
  */
 const lookup = (table, key) => key.split('.').reduce((node, part) => (node == null ? undefined : node[part]), table)
 
-/** Espaces insécables du français, pour qu'un « : » ou un « ? » ne parte jamais seul à la ligne */
-export const typeset = (text) => (lang.value === 'fr' ? nbsp(text) : text)
+/** Apostrophes d'imprimerie, et espaces insécables du français : un « : » ou un « ? » ne part jamais seul à la ligne */
+export const typeset = (text) => (lang.value === 'fr' ? nbsp(curly(text)) : curly(text))
 
 /**
  * Textes d'interface d'une forme : translator({ fr, en }) donne t(clé, valeurs).

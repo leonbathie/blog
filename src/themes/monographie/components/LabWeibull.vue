@@ -1,152 +1,136 @@
 <script setup>
-import { computed, ref } from 'vue'
-import RichText from '../../../components/RichText.vue'
-import { availability as availabilityOf, survival, weibullRegime } from '../../../core/lab-math.js'
+import { computed, reactive, ref } from 'vue'
+import { useCanvas } from '../../../core/canvas.js'
+import { availability, survival, WEIBULL_PRESETS } from '../../../core/lab-math.js'
+import { mix } from '../../../core/motion.js'
+import { rule } from '../etching.js'
+import { inks } from '../print.js'
+import { lang, num, pct, t } from '../text.js'
+import Slider from './Slider.vue'
 
-/** Module 3.1 — Loi de Weibull, disponibilité et survie à l'horizon de mission. */
-const eta = ref(140)
-const beta = ref(1.0)
-const mttr = ref(4.5)
-const mission = ref(72)
+/** Fig. 1 : la surface de survie, une ligne par valeur de β */
+const HOURS = 300
+const [LOW, HIGH] = [0.5, 4]
+const COUNT = 46
 
-const regime = computed(() => weibullRegime(beta.value))
-const availability = computed(() => availabilityOf(eta.value, mttr.value))
-const reliability = computed(() => survival(mission.value, eta.value, beta.value) * 100)
+const set = reactive({ beta: 2.2, eta: 95, mttr: 6.5, mission: 72 })
+const still = computed(() => survival(set.mission, set.eta, set.beta))
+const regime = computed(() => (set.beta < 0.95 ? 'young' : set.beta > 1.15 ? 'worn' : 'random'))
+const hours = (n) => t('lab.weibull.hours', { n: num(n, Number.isInteger(n) ? 0 : 1) })
+const presets = WEIBULL_PRESETS.map(({ eta, mttr, mission, beta }) => ({ eta, mttr, mission, beta }))
+const isOn = (preset) => Object.entries(preset).every(([key, value]) => set[key] === value)
 
-function preset(scale, repair, horizon, shape) {
-  eta.value = scale
-  mttr.value = repair
-  mission.value = horizon
-  beta.value = shape
-}
+const canvas = ref(null)
+const shown = { beta: set.beta, eta: set.eta, mission: set.mission }
+useCanvas(canvas, draw, { repaint: [() => ({ ...set }), lang, inks], margin: '120px 0px' })
 
-// Courbe R(t) sur 240 h
-const W = 600
-const H = 165
-const PAD = 36
-const MAX_T = 240
-const plotW = W - PAD - 15
-
-const chart = computed(() => {
-  let line = ''
-  let area = `M ${PAD} ${H}`
-  for (let t = 0; t <= MAX_T; t += 4) {
-    const r = survival(t, eta.value, beta.value)
-    const x = PAD + (t / MAX_T) * plotW
-    const y = H - r * (H - 15)
-    line += t === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`
-    area += ` L ${x} ${y}`
+function draw(ctx, { w, h, dt, still: calm }) {
+  let busy = false
+  for (const key of Object.keys(shown)) {
+    const gap = set[key] - shown[key]
+    if (calm || Math.abs(gap) < 0.004) shown[key] = set[key]
+    else {
+      shown[key] += gap * (1 - Math.exp(-dt * 10))
+      busy = true
+    }
   }
-  area += ` L ${W - 15} ${H} Z`
-  const mx = PAD + (mission.value / MAX_T) * plotW
-  const my = H - (reliability.value / 100) * (H - 15)
-  return { line, area, mx, my }
-})
+  const { ink, paper, hot } = inks.value
+  const narrow = w < 620
+  const lean = narrow ? 26 : w * 0.09 // la surface fuit vers la droite et vers le fond
+  const [x0, x1] = [narrow ? 4 : 30, w - lean - (narrow ? 26 : 70)]
+  const tall = h * 0.46
+  const floor = [h * 0.5, h - 40]
+  const place = (k) => ({ x: mix(x0 + lean, x0, k), y: mix(floor[0], floor[1], k) })
+  const points = narrow ? 90 : 170
+
+  const curve = (beta, k, thick) => {
+    const { x, y } = place(k)
+    const path = []
+    let last = 1
+    for (let i = 0; i <= points; i++) {
+      const time = (i / points) * HOURS
+      const r = survival(time, shown.eta, beta)
+      path.push(x + (i / points) * (x1 - x0), y - r * tall, thick * (0.32 + Math.min(1.5, (last - r) * points * 0.42)))
+      last = r
+    }
+    return { path, x, y }
+  }
+  const mine = (shown.beta - LOW) / (HIGH - LOW)
+  let drawn = false
+  for (let i = 0; i < COUNT; i++) {
+    const k = i / (COUNT - 1)
+    if (!drawn && k >= mine) {
+      drawn = true
+      trace(curve(shown.beta, mine, 2.1), hot, true)
+    }
+    trace(curve(mix(LOW, HIGH, k), k, 1), ink)
+  }
+  if (!drawn) trace(curve(shown.beta, mine, 2.1), hot, true)
+
+  /** Une ligne cache celles qui sont derrière elle */
+  function trace({ path, x, y }, color, own = false) {
+    ctx.beginPath()
+    ctx.moveTo(x, y + 2)
+    for (let i = 0; i < path.length; i += 3) ctx.lineTo(path[i], path[i + 1])
+    ctx.lineTo(x1 + (x - x0), y + 2)
+    ctx.fillStyle = paper
+    ctx.fill()
+    ctx.fillStyle = color
+    rule(ctx, path)
+    if (!own) return
+    // La mission, plantée dans la surface
+    const mx = x + (shown.mission / HOURS) * (x1 - x0)
+    const my = y - survival(shown.mission, shown.eta, shown.beta) * tall
+    ctx.fillRect(mx - 0.75, my, 1.5, y - my)
+    ctx.beginPath()
+    ctx.arc(mx, my, 5, 0, 7)
+    ctx.fill()
+  }
+
+  // Échelles : les heures devant, β sur le côté
+  ctx.fillStyle = ink
+  ctx.font = `${narrow ? 14 : 16}px "Libertinus Serif", Georgia, serif`
+  ctx.textAlign = 'center'
+  for (let time = 0; time <= HOURS; time += narrow ? 100 : 50) {
+    const x = x0 + (time / HOURS) * (x1 - x0)
+    ctx.fillRect(x - 0.5, floor[1] + 3, 1, 7)
+    ctx.textAlign = time ? (time === HOURS ? 'right' : 'center') : 'left'
+    ctx.fillText(hours(time), time ? x : x - 1, floor[1] + 28)
+  }
+  ctx.textAlign = 'left'
+  for (const beta of [1, 2, 3, 4]) {
+    const { x, y } = place((beta - LOW) / (HIGH - LOW))
+    ctx.fillText(narrow ? `${beta}` : `β = ${beta}`, x + x1 - x0 + 10, y + 5)
+  }
+  return busy
+}
 </script>
 
 <template>
-  <div class="rounded-lg border border-mono-line bg-mono-panel/80 p-5 sm:p-8">
-    <div class="flex flex-col justify-between gap-4 border-b border-mono-line pb-6 md:flex-row md:items-center">
-      <div class="min-w-0">
-        <span class="font-mono text-xs uppercase text-mono-accent">// MODULE 3.1 : INDUSTRIAL RELIABILITY TELEMETRY</span>
-        <RichText tag="h2" class="mt-1 font-serif text-2xl text-mono-ink sm:text-3xl" text="Loi de Weibull $R(t) = e^{-(t/\eta)^\beta}$ &amp; Disponibilité Opérationnelle" />
-        <RichText
-          tag="p"
-          class="mt-1 text-sm text-mono-muted"
-          text="Modélisation appliquée aux lignes d'embouteillage (IBS) et équipements électromécaniques (H&amp;D Madar). Faites varier le paramètre de forme $\beta$ pour simuler la mortalité infantile ($\beta < 1$), l'aléatoire pur ($\beta = 1$) ou l'usure mécanique ($\beta > 1$)."
-        />
+  <div class="mono-lab">
+    <canvas ref="canvas" class="mono-lab__figure" role="img" :aria-label="t('lab.weibull.alt')" />
+    <div class="mono-lab__panel">
+      <div class="mono-lab__settings">
+        <Slider v-model="set.beta" :label="t('lab.weibull.beta')" :text="num(set.beta, 1)" :min="0.5" :max="4" :step="0.1" />
+        <Slider v-model="set.eta" :label="t('lab.weibull.eta')" :text="hours(set.eta)" :min="30" :max="300" :step="5" />
+        <Slider v-model="set.mission" :label="t('lab.weibull.mission')" :text="hours(set.mission)" :min="8" :max="200" :step="4" />
+        <Slider v-model="set.mttr" :label="t('lab.weibull.mttr')" :text="hours(set.mttr)" :min="0.5" :max="24" :step="0.5" />
       </div>
-      <div class="shrink-0 rounded border border-mono-line bg-mono-surface p-3 font-mono text-xs">
-        <div>Loi de Survie de Weibull :</div>
-        <RichText tag="div" class="mt-1 font-semibold text-mono-accent" text="$$R(t) = \exp\left(-\left(\frac{t}{\eta}\right)^\beta\right)$$" />
-        <RichText tag="div" class="mt-1" text="$$A = \frac{\text{MTBF}}{\text{MTBF} + \text{MTTR}}$$" />
-      </div>
-    </div>
-
-    <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
-      <!-- Réglages -->
-      <div class="space-y-5 font-mono text-xs">
-        <div>
-          <div class="mb-1.5 flex justify-between gap-2">
-            <RichText tag="label" for="mono-eta" class="text-mono-muted" text="Échelle $\eta$ (Vie caractéristique) :" />
-            <span class="shrink-0 font-bold text-mono-ink">{{ eta }} heures</span>
+      <div class="mono-lab__reading" aria-live="polite">
+        <p class="mono-lab__big">{{ pct(still * 100) }}</p>
+        <p>{{ t('lab.weibull.still', { h: hours(set.mission) }) }}</p>
+        <dl class="mono-lab__facts">
+          <div>
+            <dt>{{ t('lab.weibull.regime') }}</dt>
+            <dd>{{ t(`lab.weibull.regimes.${regime}`) }}</dd>
           </div>
-          <input id="mono-eta" v-model.number="eta" type="range" min="30" max="400" class="w-full cursor-pointer accent-mono-accent" />
-        </div>
-        <div>
-          <div class="mb-1.5 flex justify-between gap-2">
-            <RichText tag="label" for="mono-beta" class="text-mono-muted" text="Forme de Weibull ($\beta$) :" />
-            <span class="shrink-0 font-bold text-mono-accent">{{ beta.toFixed(1) }} ({{ regime }})</span>
+          <div>
+            <dt>{{ t('lab.weibull.available') }}</dt>
+            <dd>{{ pct(availability(set.eta, set.mttr), 1) }}</dd>
           </div>
-          <input id="mono-beta" v-model.number="beta" type="range" min="0.5" max="3.5" step="0.1" class="w-full cursor-pointer accent-mono-accent" />
-        </div>
-        <div>
-          <div class="mb-1.5 flex justify-between gap-2">
-            <label for="mono-mttr" class="text-mono-muted">MTTR (Temps Moyen Réparation) :</label>
-            <span class="shrink-0 font-bold text-mono-ink">{{ mttr.toFixed(1) }} heures</span>
-          </div>
-          <input id="mono-mttr" v-model.number="mttr" type="range" min="0.5" max="24" step="0.5" class="w-full cursor-pointer accent-mono-accent" />
-        </div>
-        <div>
-          <div class="mb-1.5 flex justify-between gap-2">
-            <RichText tag="label" for="mono-mission" class="text-mono-muted" text="Horizon de Mission ($t$) :" />
-            <span class="shrink-0 font-bold text-mono-ink">{{ mission }} heures</span>
-          </div>
-          <input id="mono-mission" v-model.number="mission" type="range" min="12" max="240" step="6" class="w-full cursor-pointer accent-mono-accent" />
-        </div>
-        <div class="space-y-2 border-t border-mono-line pt-3">
-          <div class="text-[11px] uppercase text-mono-muted">Préréglages GMAO (DimoMaint / Coswin) :</div>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" class="rounded border border-mono-line px-2.5 py-1 hover:border-mono-accent" @click="preset(95, 6.5, 72, 2.2)">
-              <RichText text="Usure Mécanique ($\beta=2.2$)" />
-            </button>
-            <button type="button" class="rounded border border-mono-accent bg-mono-accent/10 px-2.5 py-1 text-mono-accent" @click="preset(190, 3.0, 72, 1.1)">
-              Plan Préventif IBS (-25% Arrêts)
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Indicateurs & courbe -->
-      <div class="flex min-w-0 flex-col justify-between space-y-6 lg:col-span-2">
-        <div class="grid grid-cols-2 gap-3 font-mono sm:grid-cols-3 sm:gap-4">
-          <div class="rounded border border-mono-line bg-mono-surface p-3 sm:p-4">
-            <RichText tag="div" class="text-[11px] text-mono-muted" text="DISPONIBILITÉ ($A$)" />
-            <div class="mt-1 text-xl font-bold text-emerald-500 sm:text-2xl">{{ availability.toFixed(2) }}%</div>
-          </div>
-          <div class="rounded border border-mono-line bg-mono-surface p-3 sm:p-4">
-            <RichText tag="div" class="text-[11px] text-mono-muted" text="SURVIE À $t$ ($R(t)$)" />
-            <div class="mt-1 text-xl font-bold text-mono-accent sm:text-2xl">{{ reliability.toFixed(2) }}%</div>
-          </div>
-          <div class="col-span-2 rounded border border-mono-line bg-mono-surface p-3 sm:col-span-1 sm:p-4">
-            <div class="text-[11px] text-mono-muted">RÉGIME DE DÉFAILLANCE</div>
-            <div class="mt-2 text-sm font-bold text-sky-500 sm:text-base">{{ regime }}</div>
-          </div>
-        </div>
-
-        <div class="rounded border border-mono-line bg-mono-surface p-4">
-          <div class="mb-2 flex flex-wrap justify-between gap-2 font-mono text-[11px] text-mono-muted">
-            <RichText text="COURBE DE SURVIE WEIBULL $R(t) = \exp(-(t/\eta)^\beta)$" />
-            <span>AXE X : HEURES DE PRODUCTION CONTINUE</span>
-          </div>
-          <svg viewBox="0 0 600 190" class="h-44 w-full overflow-visible" role="img" aria-label="Courbe de survie de Weibull">
-            <line :x1="PAD" y1="15" :x2="W - 15" y2="15" class="stroke-mono-line" stroke-dasharray="3,3" />
-            <line :x1="PAD" :y1="H / 2" :x2="W - 15" :y2="H / 2" class="stroke-mono-line" stroke-dasharray="3,3" />
-            <line :x1="PAD" :y1="H" :x2="W - 15" :y2="H" class="stroke-mono-muted/50" />
-            <text x="4" y="20" class="fill-mono-muted font-mono text-[10px]">100%</text>
-            <text x="8" :y="H / 2 + 3" class="fill-mono-muted font-mono text-[10px]">50%</text>
-            <text x="14" :y="H" class="fill-mono-muted font-mono text-[10px]">0%</text>
-            <text :x="PAD" :y="H + 16" class="fill-mono-muted font-mono text-[10px]">0h</text>
-            <text :x="PAD + plotW / 2" :y="H + 16" class="fill-mono-muted font-mono text-[10px]">120h</text>
-            <text :x="W - 35" :y="H + 16" class="fill-mono-muted font-mono text-[10px]">240h</text>
-            <path :d="chart.area" class="fill-mono-accent/[0.12]" />
-            <path :d="chart.line" fill="none" class="stroke-mono-accent" stroke-width="2.5" />
-            <line :x1="chart.mx" y1="15" :x2="chart.mx" :y2="H" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="4,4" />
-            <circle :cx="chart.mx" :cy="chart.my" r="5" class="fill-mono-accent" stroke="#ffffff" stroke-width="1.5" />
-            <text :x="Math.min(chart.mx + 8, W - 125)" :y="Math.max(chart.my - 8, 25)" class="fill-sky-500 font-mono text-[11px] font-semibold">
-              t={{ mission }}h ({{ reliability.toFixed(1) }}%)
-            </text>
-          </svg>
+        </dl>
+        <div class="mono-choices">
+          <button v-for="(preset, i) in presets" :key="i" type="button" class="mono-btn" :aria-pressed="isOn(preset)" @click="Object.assign(set, preset)">{{ t('lab.weibull.presets')[i] }}</button>
         </div>
       </div>
     </div>

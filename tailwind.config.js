@@ -31,16 +31,6 @@ export default {
         silk: ['Silkscreen', '"Press Start 2P"', 'monospace'],
       },
       colors: {
-        // Forme « Monographie » : couleurs pilotées par des variables CSS (papier clair / obsidienne)
-        mono: {
-          page: 'rgb(var(--mono-page) / <alpha-value>)',
-          ink: 'rgb(var(--mono-ink) / <alpha-value>)',
-          muted: 'rgb(var(--mono-muted) / <alpha-value>)',
-          line: 'rgb(var(--mono-line) / <alpha-value>)',
-          accent: 'rgb(var(--mono-accent) / <alpha-value>)',
-          panel: 'rgb(var(--mono-panel) / <alpha-value>)',
-          surface: 'rgb(var(--mono-surface) / <alpha-value>)',
-        },
         // Forme « Planche » : papier technique clair / cyanotype (bleu de plan) sombre
         pl: {
           paper: 'rgb(var(--pl-paper) / <alpha-value>)',

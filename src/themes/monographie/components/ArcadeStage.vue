@@ -1,9 +1,13 @@
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { createGame, SCORE } from '../game/engine.js'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { createGame } from '../game/engine.js'
 import { LEVELS, TILE } from '../game/levels.js'
 import { createEffects, draw, VIEW_H, VIEW_W } from '../game/render.js'
+import { t } from '../game/text.js'
 import { readPref, writePref } from '../../../core/prefs.js'
+import { createSfx } from '../sfx.js'
+import { num } from '../text.js'
+import ParticleOverlay from './ParticleOverlay.vue'
 
 /**
  * « Arcade 221 » — le mini-jeu du labo de Dakar.
@@ -20,13 +24,20 @@ import { readPref, writePref } from '../../../core/prefs.js'
  * La logique est dans game/engine.js, sans DOM : elle est jouée automatiquement
  * par un test pour vérifier que la partie reste finissable.
  */
-const props = defineProps({ open: { type: Boolean, default: true } })
-const emit = defineEmits(['update:open'])
-const mono = inject('mono')
+defineEmits(['close'])
+
+const sound = ref(readPref('mono:sfx', '1') === '1')
+const sfx = createSfx(sound)
+function toggleSound() {
+  sound.value = !sound.value
+  writePref('mono:sfx', sound.value ? '1' : '0')
+  sfx.blip()
+}
+const coins = ref(null)
 
 // Ces images passent par des variables CSS : une adresse relative y serait lue depuis
 // assets/ et non depuis la page. On donne donc l'adresse complète.
-const arcadeImage = (name) => new URL(`${import.meta.env.BASE_URL}arcade/${name}.png`, document.baseURI).href
+const arcadeImage = (name) => new URL(`${import.meta.env.BASE_URL}arcade/${name}.webp`, document.baseURI).href
 const villageImage = arcadeImage('village')
 const explorerImage = arcadeImage('explorer')
 const canvas = ref(null)
@@ -36,7 +47,6 @@ const fx = createEffects()
 const view = reactive({ ...game.state, progress: 0 })
 const best = ref(Number(readPref('mono:arcade-best', '0')) || 0)
 const paused = ref(false)
-const focused = ref(false)
 const fullscreen = ref(false)
 const canFullscreen = typeof document !== 'undefined' && Boolean(document.fullscreenEnabled)
 
@@ -76,13 +86,10 @@ function sync() {
   const s = game.state
   view.phase = s.phase
   view.levelIndex = s.levelIndex
-  view.levelName = s.levelName
-  view.hint = s.hint
   view.lives = s.lives
   view.score = s.score
   view.chipsLeft = s.chipsLeft
   view.chipsTotal = s.chipsTotal
-  view.message = s.message
   view.frames = s.frames
   view.levelFrames = s.levelFrames
   view.combo = s.combo || 0
@@ -97,16 +104,9 @@ function sync() {
 /* Les consignes doivent parler des commandes dont le visiteur dispose :
    « Espace » sur un téléphone n'aide personne. */
 const touchMode = ref(false)
-const hintText = computed(() => {
-  const level = LEVELS[view.levelIndex]
-  if (!level) return view.hint
-  return touchMode.value ? level.hintTouch : level.hint
-})
-const controlsText = computed(() =>
-  touchMode.value
-    ? 'À gauche : courir · à droite : sauter · touchez encore en l’air pour un double saut'
-    : '← → ou A/D pour courir · Espace pour sauter, puis encore en l’air · P pause',
-)
+const level = computed(() => t('levels')[view.levelIndex] ?? t('levels')[0])
+const hintText = computed(() => (touchMode.value && level.value.touch) || level.value.hint)
+const controlsText = computed(() => t(touchMode.value ? 'touch' : 'keys'))
 
 const running = computed(() => view.phase === 'playing' || view.phase === 'dying')
 const overlay = computed(() => (running.value ? (paused.value ? 'paused' : null) : view.phase))
@@ -130,33 +130,32 @@ function handleEvents() {
   fx.push(events)
   for (const e of events) {
     if (e.type === 'jump') {
-      mono.sfx.jump()
+      sfx.jump()
       buzz(8)
     } else if (e.type === 'airJump') {
-      mono.sfx.jump()
+      sfx.jump()
       buzz(12)
     } else if (e.type === 'combo') {
-      mono.sfx.blip()
+      sfx.blip()
       buzz(8)
     } else if (e.type === 'land') {
       if ((e.speed ?? 0) > 6) buzz(10)
     } else if (e.type === 'chip') {
-      mono.sfx.blip()
-      mono.addScore(e.points ?? SCORE.chip, 1)
+      sfx.blip()
       buzz(12)
     } else if (e.type === 'stomp') {
-      mono.sfx.blip()
+      sfx.blip()
       buzz([20, 30, 20])
     } else if (e.type === 'die') {
-      mono.sfx.whoosh()
+      sfx.whoosh()
       buzz([60, 40, 60])
     } else if (e.type === 'cleared') {
-      mono.sfx.fanfare()
+      sfx.fanfare()
       buzz([30, 40, 30, 40, 60])
       const rect = canvas.value?.getBoundingClientRect()
-      if (rect) mono.coinBurst(rect.left + rect.width / 2, rect.top + 40, 4, e.perfect ? 'SALLE PARFAITE' : 'SALLE RÉTABLIE')
+      if (rect) coins.value?.burst(rect.left + rect.width / 2, rect.top + 40, 4, t('burst')[e.perfect ? 1 : 0])
     } else if (e.type === 'won') {
-      mono.sfx.fanfare()
+      sfx.fanfare()
       buzz([40, 40, 40, 40, 120])
     }
   }
@@ -215,7 +214,7 @@ function frame(now) {
 }
 
 function startLoop() {
-  if (raf || !props.open) return
+  if (raf) return
   last = 0
   raf = requestAnimationFrame(frame)
 }
@@ -249,9 +248,13 @@ function primary() {
   focusCanvas()
 }
 
-const primaryLabel = computed(() => {
-  if (paused.value) return 'Reprendre'
-  return { title: 'Démarrer', cleared: 'Salle suivante', over: 'Rejouer', won: 'Rejouer' }[view.phase] ?? 'Reprendre'
+const primaryLabel = computed(() => t(paused.value ? 'resume' : ({ title: 'start', cleared: 'next', over: 'again', won: 'again' }[view.phase] ?? 'resume')))
+const story = computed(() => {
+  if (overlay.value === 'title') return t('intro', { n: LEVELS.length })
+  if (overlay.value === 'cleared') return t(view.chipsLeft ? 'cleared' : 'perfect', { name: level.value.name })
+  if (overlay.value === 'won') return t('won', { n: LEVELS.length, s: seconds.value, p: num(view.score) })
+  if (overlay.value === 'over') return t('over', { p: num(view.score), best: num(best.value) })
+  return t(touchMode.value ? 'pausedTouch' : 'pausedKeys')
 })
 
 function restart() {
@@ -272,8 +275,7 @@ function startMonkeyAdventure() {
 /** Un appui n'importe où sur un écran (titre, pause, fin) vaut le bouton principal,
  *  texte compris ; le bouton lui-même a déjà son gestionnaire. */
 function onOverlayTap(event) {
-  if (event.target.closest('button')) return
-  primary()
+  if (!event.target.closest('button')) primary()
 }
 
 function togglePause() {
@@ -468,13 +470,8 @@ function onBlur(event) {
   if (padPointers > 0) return
   if (event?.relatedTarget && stage.value?.contains(event.relatedTarget)) return
   releaseAll()
-  focused.value = false
   if (running.value) paused.value = true
 }
-function onFocus() {
-  focused.value = true
-}
-
 /** Le focus clavier n'a de sens qu'au pointeur fin : au doigt, il ferait
  *  remonter la page vers le canevas et ouvrirait parfois le clavier virtuel. */
 const coarse = () => window.matchMedia?.('(pointer: coarse)').matches
@@ -492,24 +489,9 @@ function onVisibility() {
 }
 
 watch(
-  () => props.open,
-  (open) => {
-    if (open) startLoop()
-    else {
-      releaseAll()
-      if (running.value) paused.value = true
-      stopLoop()
-    }
-  },
-)
-
-watch(
   () => view.phase,
   (phase) => {
-    if (phase === 'over' || phase === 'won') {
-      rememberBest()
-      mono.showToast(phase === 'won' ? 'Réseau du labo rétabli — bravo !' : 'Partie terminée')
-    }
+    if (phase === 'over' || phase === 'won') rememberBest()
   },
 )
 
@@ -521,6 +503,7 @@ function onPointerChange(event) {
 onMounted(() => {
   sync()
   startLoop()
+  focusCanvas()
   document.addEventListener('visibilitychange', onVisibility)
   document.addEventListener('fullscreenchange', onFullscreenChange)
   pointerQuery = window.matchMedia?.('(pointer: coarse)')
@@ -543,174 +526,481 @@ onBeforeUnmount(() => {
   pointerQuery?.removeEventListener?.('change', onPointerChange)
   if (document.fullscreenElement === stage.value) document.exitFullscreen?.().catch?.(() => {})
 })
-
-defineExpose({ start: restart })
 </script>
 
 <template>
-  <details class="mono-arcade" :open="open" @toggle="emit('update:open', $event.target.open)">
-    <summary>
-      <span class="mono-arcade-summary-title"><span class="mono-arcade-summary-icon" aria-hidden="true">✦</span> Une aventure à Dakar <strong>ARCADE 221</strong></span>
-      <span class="mono-arcade-summary-action">{{ open ? 'FERMER' : 'JOUER' }}</span>
-    </summary>
+  <div ref="stage" class="mono-arcade" :class="{ 'is-full': fullscreen }">
+    <ParticleOverlay ref="coins" />
 
-    <div ref="stage" class="mono-arcade-stage relative border-t-2 border-amber-500/60 bg-[#2a1708] dark:border-amber-400/50" :class="fullscreen ? 'mono-arcade-full' : ''">
-      <!-- Tableau de bord -->
-      <div
-        class="mono-arcade-hud flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-amber-500/30 bg-zinc-900/95 px-3 py-1.5 font-pixel text-[10px] text-amber-400"
-        role="status"
-        aria-live="polite"
-      >
-        <span class="mono-arcade-stat"><small>MONDE</small><b>{{ String(view.levelIndex + 1).padStart(2, '0') }}<i>/{{ LEVELS.length }}</i></b></span>
-        <span class="mono-arcade-stat"><small>VIES</small><b class="mono-arcade-hearts" :aria-label="`${view.lives} vies`">{{ '♥'.repeat(Math.max(0, view.lives)) || '—' }}</b></span>
-        <span class="mono-arcade-stat"><small>PUCES</small><b>{{ chipsTaken }}<i>/{{ view.chipsTotal }}</i></b></span>
-        <span class="mono-arcade-stat"><small>SCORE</small><b>{{ String(view.score).padStart(5, '0') }}</b></span>
-        <span class="mono-arcade-stat mono-arcade-record"><small>RECORD</small><b>{{ String(best).padStart(5, '0') }}</b></span>
-        <span v-if="view.combo > 1" class="mono-arcade-combo">COMBO ×{{ view.combo }}</span>
-        <span class="ml-auto flex items-center gap-1">
-          <button
-            v-if="running"
-            type="button"
-            class="mono-arcade-hud-btn"
-            :aria-label="paused ? 'Reprendre' : 'Pause'"
-            :aria-pressed="paused"
-            @click="togglePause"
-          >
-            {{ paused ? '▶' : '❚❚' }}
-          </button>
-          <button
-            v-if="canFullscreen"
-            type="button"
-            class="mono-arcade-hud-btn"
-            :aria-label="fullscreen ? 'Quitter le plein écran' : 'Plein écran'"
-            :aria-pressed="fullscreen"
-            @click="toggleFullscreen"
-          >
-            {{ fullscreen ? '⤡' : '⛶' }}
-          </button>
-        </span>
-        <!-- Progression vers le terminal -->
-        <span class="mono-arcade-progress" aria-hidden="true">
-          <span class="mono-arcade-progress-bar" :style="{ width: `${Math.round(view.progress * 100)}%` }" />
-        </span>
-      </div>
-
-      <!-- Aire de jeu -->
-      <div class="mono-arcade-view relative">
-        <canvas
-          ref="canvas"
-          :width="VIEW_W * CANVAS_SCALE"
-          :height="VIEW_H * CANVAS_SCALE"
-          class="mono-arcade-canvas block w-full"
-          tabindex="0"
-          role="application"
-          :aria-label="`Arcade 221, jeu de plateforme. Salle ${view.levelIndex + 1} sur ${LEVELS.length}. ${touchMode ? 'Moitié gauche de l’écran pour courir, moitié droite pour sauter. Touchez encore en l’air pour un double saut.' : 'Flèches gauche et droite pour courir, Espace pour sauter et une seconde fois en l’air pour un double saut, P pour mettre en pause, R pour recommencer.'}`"
-          @keydown="onKeyDown"
-          @keyup="onKeyUp"
-          @blur="onBlur"
-          @focus="onFocus"
-          @pointerdown="onCanvasPointer"
-        />
-
-        <!-- Zones tactiles : courir à gauche, sauter à droite -->
-        <div v-if="touchMode && running && !paused" class="mono-arcade-zones" aria-hidden="true">
-          <div
-            class="mono-arcade-zone"
-            :class="run.dir ? 'mono-arcade-zone-on' : ''"
-            @pointerdown.prevent="runDown"
-            @pointermove="runMove"
-            @pointerup="runUp"
-            @pointercancel="runUp"
-            @lostpointercapture="runUp"
-          >
-            <span v-if="showZoneHint" class="mono-arcade-zone-hint">◀ COURIR ▶</span>
-          </div>
-          <div
-            class="mono-arcade-zone"
-            @pointerdown.prevent="jumpDown"
-            @pointerup="jumpUp"
-            @pointercancel="jumpUp"
-            @lostpointercapture="jumpUp"
-          >
-            <span v-if="showZoneHint" class="mono-arcade-zone-hint">▲ SAUTER</span>
-          </div>
-        </div>
-
-        <!-- Écrans : un appui n'importe où vaut le bouton principal -->
-        <div v-if="overlay" class="mono-arcade-overlay" :class="`mono-arcade-overlay-${overlay}`" :style="{ '--arcade-village': `url('${villageImage}')`, '--arcade-explorer': `url('${explorerImage}')` }" @click="onOverlayTap">
-          <div class="mono-arcade-overlay-content">
-            <p class="mono-arcade-eyebrow"><span aria-hidden="true">✦</span> UNE AVENTURE AU SÉNÉGAL <span aria-hidden="true">✦</span></p>
-            <h3 class="mono-arcade-heading">
-              <template v-if="overlay === 'title'">ARCADE <em>221</em></template>
-              <template v-else-if="overlay === 'paused'">PETITE PAUSE</template>
-              <template v-else-if="overlay === 'cleared'">SALLE <em>RÉTABLIE !</em></template>
-              <template v-else-if="overlay === 'won'">MISSION <em>ACCOMPLIE !</em></template>
-              <template v-else>À TOI DE <em>REJOUER !</em></template>
-            </h3>
-            <p v-if="overlay === 'title'" class="mono-arcade-description">
-              Saute, récolte les puces et traverse {{ LEVELS.length }} mondes pleins de surprises !
-            </p>
-            <p v-else-if="overlay === 'cleared'" class="mono-arcade-description">{{ view.message }}</p>
-            <p v-else-if="overlay === 'won'" class="mono-arcade-description">
-              Bravo, le labo est sauvé ! {{ LEVELS.length }} salles en {{ seconds }} s · {{ view.score }} points
-            </p>
-            <p v-else-if="overlay === 'over'" class="mono-arcade-description">
-              Bien joué ! {{ view.score }} points · record {{ best }}. Une autre partie ?
-            </p>
-            <p v-else class="mono-arcade-description">{{ touchMode ? 'Touchez pour reprendre' : 'P ou Échap pour reprendre' }}</p>
-            <div class="mono-arcade-start-actions">
-              <button type="button" class="mono-arcade-btn" @click="primary"><span aria-hidden="true">▶</span> {{ overlay === 'title' ? 'C’est parti !' : primaryLabel }}</button>
-              <button v-if="overlay === 'title' && LEVELS.length > 6" type="button" class="mono-arcade-btn mono-arcade-monkey-btn" @click="startMonkeyAdventure">🐒 Aventure des singes</button>
-            </div>
-            <p v-if="overlay === 'title'" class="mono-arcade-controls">{{ controlsText }}</p>
-          </div>
-        </div>
-
-        <!-- Conseil de la salle, en jeu -->
-        <p
-          v-else-if="view.phase === 'playing' && view.levelFrames < 240"
-          class="pointer-events-none absolute inset-x-0 top-2 text-center font-mono text-[10px] text-amber-200/80"
-        >
-          {{ hintText }}
-        </p>
-      </div>
-
-      <!-- Commandes tactiles : seulement sur écran tactile (cf. theme.css) -->
-      <div class="mono-arcade-pad">
-        <button
-          type="button"
-          class="mono-arcade-key"
-          aria-label="Aller à gauche"
-          @pointerdown.prevent="press('left', $event)"
-          @pointerup="release('left', $event)"
-          @pointerleave="release('left', $event)"
-          @pointercancel="release('left', $event)"
-        >
-          ◀
+    <!-- Tableau de bord -->
+    <div class="mono-arcade-hud">
+      <span class="mono-arcade-stat"><small>{{ t('world') }}</small><b>{{ String(view.levelIndex + 1).padStart(2, '0') }}<i>/{{ LEVELS.length }}</i></b></span>
+      <span class="mono-arcade-stat"><small>{{ t('lives') }}</small><b class="mono-arcade-hearts" role="img" :aria-label="t('livesLeft', { n: view.lives })">{{ '♥'.repeat(Math.max(0, view.lives)) || '—' }}</b></span>
+      <span class="mono-arcade-stat"><small>{{ t('chips') }}</small><b>{{ chipsTaken }}<i>/{{ view.chipsTotal }}</i></b></span>
+      <span class="mono-arcade-stat"><small>{{ t('score') }}</small><b>{{ String(view.score).padStart(5, '0') }}</b></span>
+      <span class="mono-arcade-stat mono-arcade-record"><small>{{ t('best') }}</small><b>{{ String(best).padStart(5, '0') }}</b></span>
+      <span v-if="view.combo > 1" class="mono-arcade-combo">{{ t('combo', { n: view.combo }) }}</span>
+      <span class="mono-arcade-tools">
+        <button v-if="running" type="button" :aria-label="t(paused ? 'resume' : 'pause')" @click="togglePause">{{ paused ? '▶' : '❚❚' }}</button>
+        <button type="button" :aria-label="t(sound ? 'soundOff' : 'soundOn')" @click="toggleSound">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" /><path v-if="sound" d="M13 7a4 4 0 0 1 0 6M15.4 4.6a7.5 7.5 0 0 1 0 10.8" class="is-line" /><path v-else d="m13 7.5 5 5m0-5-5 5" class="is-line" /></svg>
         </button>
-        <button
-          type="button"
-          class="mono-arcade-key"
-          aria-label="Aller à droite"
-          @pointerdown.prevent="press('right', $event)"
-          @pointerup="release('right', $event)"
-          @pointerleave="release('right', $event)"
-          @pointercancel="release('right', $event)"
-        >
-          ▶
-        </button>
-        <button
-          type="button"
-          class="mono-arcade-key mono-arcade-key-jump"
-          aria-label="Sauter"
-          @pointerdown.prevent="press('jump', $event)"
-          @pointerup="release('jump', $event)"
-          @pointerleave="release('jump', $event)"
-          @pointercancel="release('jump', $event)"
-        >
-          SAUT
-        </button>
-      </div>
+        <button v-if="canFullscreen" type="button" :aria-label="t(fullscreen ? 'unfull' : 'full')" @click="toggleFullscreen">{{ fullscreen ? '⤡' : '⛶' }}</button>
+        <button type="button" :aria-label="t('close')" @click="$emit('close')">✕</button>
+      </span>
+      <!-- Progression vers le terminal -->
+      <span class="mono-arcade-progress" aria-hidden="true"><span :style="{ transform: `scaleX(${view.progress})` }" /></span>
     </div>
-  </details>
+
+    <!-- Aire de jeu -->
+    <div class="mono-arcade-view">
+      <canvas
+        ref="canvas"
+        :width="VIEW_W * CANVAS_SCALE"
+        :height="VIEW_H * CANVAS_SCALE"
+        class="mono-arcade-canvas"
+        tabindex="0"
+        role="application"
+        :aria-label="`${t('alt', { n: view.levelIndex + 1, of: LEVELS.length })} ${controlsText}`"
+        @keydown="onKeyDown"
+        @keyup="onKeyUp"
+        @blur="onBlur"
+        @pointerdown="onCanvasPointer"
+      />
+
+      <!-- Zones tactiles : courir à gauche, sauter à droite -->
+      <div v-if="touchMode && running && !paused" class="mono-arcade-zones" aria-hidden="true">
+        <div class="mono-arcade-zone" :class="{ 'is-on': run.dir }" @pointerdown.prevent="runDown" @pointermove="runMove" @pointerup="runUp" @pointercancel="runUp" @lostpointercapture="runUp">
+          <span v-if="showZoneHint">{{ t('zoneRun') }}</span>
+        </div>
+        <div class="mono-arcade-zone" @pointerdown.prevent="jumpDown" @pointerup="jumpUp" @pointercancel="jumpUp" @lostpointercapture="jumpUp">
+          <span v-if="showZoneHint">{{ t('zoneJump') }}</span>
+        </div>
+      </div>
+
+      <!-- Écrans : un appui n'importe où vaut le bouton principal -->
+      <div v-if="overlay" class="mono-arcade-overlay" :class="`is-${overlay}`" :style="{ '--arcade-village': `url('${villageImage}')`, '--arcade-explorer': `url('${explorerImage}')` }" @click="onOverlayTap">
+        <div class="mono-arcade-card">
+          <p class="mono-arcade-eyebrow"><span aria-hidden="true">✦</span> {{ t('eyebrow') }} <span aria-hidden="true">✦</span></p>
+          <h3 class="mono-arcade-heading">{{ t('headings')[overlay][0] }} <em>{{ t('headings')[overlay][1] }}</em></h3>
+          <p class="mono-arcade-story" role="status">{{ story }}</p>
+          <div class="mono-arcade-actions">
+            <button type="button" class="mono-arcade-btn" @click="primary"><span aria-hidden="true">▶</span> {{ primaryLabel }}</button>
+            <button v-if="overlay === 'title' && LEVELS.length > 6" type="button" class="mono-arcade-btn is-monkey" @click="startMonkeyAdventure"><span aria-hidden="true">🐒</span> {{ t('monkeys') }}</button>
+          </div>
+          <p v-if="overlay === 'title'" class="mono-arcade-controls">{{ controlsText }}</p>
+        </div>
+      </div>
+
+      <!-- Conseil de la salle, en jeu -->
+      <p v-else-if="view.phase === 'playing' && view.levelFrames < 240" class="mono-arcade-hint">{{ hintText }}</p>
+    </div>
+
+    <!-- Commandes tactiles : seulement sur écran tactile -->
+    <div class="mono-arcade-pad">
+      <button type="button" :aria-label="t('left')" @pointerdown.prevent="press('left', $event)" @pointerup="release('left', $event)" @pointerleave="release('left', $event)" @pointercancel="release('left', $event)">◀</button>
+      <button type="button" :aria-label="t('right')" @pointerdown.prevent="press('right', $event)" @pointerup="release('right', $event)" @pointerleave="release('right', $event)" @pointercancel="release('right', $event)">▶</button>
+      <button type="button" class="is-jump" :aria-label="t('jump')" @pointerdown.prevent="press('jump', $event)" @pointerup="release('jump', $event)" @pointerleave="release('jump', $event)" @pointercancel="release('jump', $event)">{{ t('jumpKey') }}</button>
+    </div>
+  </div>
 </template>
+
+<style>
+/* Arcade 221 : une aventure chaleureuse, aux couleurs du village */
+.mono-arcade {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid #a6531b;
+  border-radius: 18px;
+  background: #28150f;
+  color: #fff5da;
+  box-shadow:
+    0 18px 45px rgb(17 8 3 / 0.3),
+    inset 0 1px #f9b647;
+  font-variant-numeric: lining-nums;
+}
+.mono-arcade button {
+  cursor: pointer;
+}
+.theme-monographie .mono-arcade :focus-visible {
+  outline: 3px solid #8debd9;
+  outline-offset: 2px;
+}
+.theme-monographie .mono-arcade canvas:focus-visible {
+  outline-width: 2px;
+  outline-offset: -2px;
+}
+
+/* ---------- Tableau de bord ---------- */
+.mono-arcade-hud {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem clamp(0.8rem, 2vw, 2rem);
+  min-height: 3.5rem;
+  padding: 0.85rem 1.2rem 0.7rem;
+  border-bottom: 3px solid #bf681a;
+  background: linear-gradient(100deg, #29170f, #392014 55%, #211b1a);
+  box-shadow: inset 0 -1px #ffc954;
+}
+.mono-arcade-hud::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: repeating-linear-gradient(135deg, #fbbd38 0 5px, #a83c17 5px 10px, #13a6a3 10px 15px, #51200e 15px 20px);
+}
+.mono-arcade-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+.mono-arcade-stat small {
+  color: #ffc85c;
+  font: 700 0.625rem/1.2 'JetBrains Mono', monospace;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.mono-arcade-stat b {
+  font: 0.65rem/1.3 'Press Start 2P', monospace;
+  text-shadow: 0 2px #5f2b12;
+}
+.mono-arcade-stat i {
+  color: #d3b794;
+  font-style: normal;
+}
+.mono-arcade-stat .mono-arcade-hearts {
+  color: #ff6b65;
+  letter-spacing: 0.1em;
+}
+.mono-arcade-combo {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #fff1aa;
+  border-radius: 999px;
+  background: #ffce49;
+  color: #38200b;
+  font: 0.56rem 'Press Start 2P', monospace;
+  text-transform: uppercase;
+}
+.mono-arcade-tools {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.mono-arcade-tools button {
+  display: grid;
+  place-items: center;
+  min-width: 2.6rem;
+  min-height: 2.5rem;
+  border: 2px solid #d68b27;
+  border-radius: 9px;
+  background: #533016;
+  color: #ffdc79;
+  font: 0.65rem 'Press Start 2P', monospace;
+}
+.mono-arcade-tools button:hover {
+  background: #8a4717;
+}
+.mono-arcade-tools svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.mono-arcade-tools .is-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.mono-arcade-progress {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 4px;
+  background: #61351b;
+}
+.mono-arcade-progress span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff9d21, #ffe06c, #26d9ba);
+  box-shadow: 0 0 8px #ffd864;
+  transform-origin: 0 0;
+}
+
+/* ---------- Aire de jeu : 320 × 180 points, dessinés trois fois plus fins ---------- */
+.mono-arcade-view {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.mono-arcade-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #f5a944;
+  cursor: pointer;
+  touch-action: manipulation; /* pas de zoom au double-tap pendant la partie */
+}
+.mono-arcade-hint {
+  position: absolute;
+  inset: 8px 8px auto;
+  color: #ffeec4;
+  font: 0.75rem/1.4 'JetBrains Mono', monospace;
+  text-align: center;
+  text-shadow: 0 1px 3px #28150f;
+  pointer-events: none;
+}
+
+/* Moitié gauche : courir ; moitié droite : sauter. Un léger voile confirme l'appui. */
+.mono-arcade-zones {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.mono-arcade-zone {
+  position: relative;
+  touch-action: none; /* le doigt maintenu ne doit pas faire défiler la page */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.mono-arcade-zone + .mono-arcade-zone {
+  border-left: 1px dashed rgb(253 230 138 / 0.12);
+}
+.mono-arcade-zone:active,
+.mono-arcade-zone.is-on {
+  background: rgb(251 191 36 / 0.07);
+}
+.mono-arcade-zone span {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  background: rgb(24 24 27 / 0.6);
+  color: #fde68a;
+  font: 0.55rem 'Press Start 2P', monospace;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: mono-zone-hint 0.9s ease-in-out infinite alternate;
+}
+@keyframes mono-zone-hint {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- Écrans : titre, pause, fin ---------- */
+.mono-arcade-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 1rem;
+  background: radial-gradient(ellipse at center, rgb(62 29 17 / 0.78), rgb(25 16 18 / 0.94));
+  text-align: center;
+  cursor: pointer;
+}
+.mono-arcade-overlay.is-title {
+  background: linear-gradient(90deg, rgb(48 19 8 / 0.22), rgb(37 20 22 / 0.4)), var(--arcade-village) center / cover;
+}
+.mono-arcade-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 2%;
+  border: 2px solid rgb(255 203 87 / 0.65);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 3px rgb(86 39 15 / 0.45);
+  pointer-events: none;
+}
+.mono-arcade-overlay.is-title::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 2%;
+  width: 27%;
+  height: 83%;
+  background: var(--arcade-explorer) center bottom / contain no-repeat;
+  filter: drop-shadow(0 8px 6px rgb(49 23 9 / 0.45));
+  pointer-events: none;
+}
+.mono-arcade-card {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: clamp(0.4rem, 1.2cqw, 0.9rem);
+  max-width: min(75%, 42rem);
+  padding: clamp(0.8rem, 2.4cqw, 1.6rem) clamp(1rem, 3cqw, 2rem);
+  border: 2px solid #e99a31;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgb(68 31 17 / 0.94), rgb(38 24 23 / 0.94));
+  box-shadow:
+    0 6px 0 rgb(98 45 15 / 0.7),
+    0 14px 28px rgb(40 16 4 / 0.35),
+    inset 0 1px rgb(255 222 140 / 0.35);
+  color: #fff7e0;
+}
+.mono-arcade-eyebrow {
+  color: #73ead2;
+  font: 700 0.7rem/1.3 'JetBrains Mono', monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.mono-arcade-heading {
+  color: #fff1ce;
+  font: clamp(1.25rem, 4.5cqw, 3.5rem)/1.25 'Press Start 2P', monospace;
+  text-shadow:
+    3px 4px 0 #994116,
+    0 0 20px rgb(255 168 46 / 0.3);
+}
+.mono-arcade-heading em {
+  color: #ffcc49;
+  font-style: normal;
+}
+.mono-arcade-story {
+  max-width: 34rem;
+  color: #ffecd0;
+  font: clamp(0.72rem, 1.45cqw, 1rem)/1.5 'JetBrains Mono', monospace;
+}
+.mono-arcade-controls {
+  max-width: 36rem;
+  color: #f5d5ad;
+  font: clamp(0.6rem, 1.15cqw, 0.8rem)/1.5 'JetBrains Mono', monospace;
+}
+.mono-arcade-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+}
+.mono-arcade-btn {
+  padding: 0.85rem 1.3rem;
+  border: 2px solid #ffeb9c;
+  border-radius: 999px;
+  background: linear-gradient(#ffe176, #ffb925);
+  box-shadow:
+    0 4px 0 #ac5510,
+    0 8px 22px rgb(255 165 34 / 0.3);
+  color: #4b260b;
+  font: 0.68rem/1.6 'Press Start 2P', monospace;
+  text-transform: uppercase;
+  transition: transform 0.08s ease;
+}
+.mono-arcade-btn.is-monkey {
+  border-color: #c2f7df;
+  background: linear-gradient(#9de5ca, #55c29a);
+  box-shadow: 0 4px 0 #348b69;
+}
+.mono-arcade-btn:hover {
+  filter: brightness(1.12);
+}
+.mono-arcade-btn:active {
+  transform: translateY(2px);
+}
+
+/* ---------- Touches du bas : seulement au doigt ---------- */
+.mono-arcade-pad {
+  display: none;
+}
+@media (pointer: coarse) {
+  .mono-arcade-pad {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.6fr;
+    gap: 0.5rem;
+    padding: 0.6rem;
+    border-top: 1px solid rgb(245 158 11 / 0.3);
+    background: linear-gradient(#492314, #29170f);
+  }
+}
+.mono-arcade-pad button {
+  min-height: 3.25rem;
+  border: 2px solid #d7892b;
+  border-radius: 12px;
+  background: #713719;
+  box-shadow: 0 3px 0 #31170d;
+  color: #ffe5a0;
+  font: 0.6rem 'Press Start 2P', monospace;
+  touch-action: none; /* le doigt maintenu ne doit pas faire défiler la page */
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mono-arcade-pad .is-jump {
+  border-color: #ffe58b;
+  background: #ffc44c;
+  color: #54200c;
+}
+.mono-arcade-pad button:active {
+  background: #ffdf76;
+  color: #4e250d;
+  transform: translateY(2px);
+}
+
+/* ---------- Plein écran : le jeu seul, en 16/9 sur fond noir ---------- */
+.mono-arcade.is-full {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+}
+.mono-arcade.is-full .mono-arcade-hud,
+.mono-arcade.is-full .mono-arcade-view {
+  width: min(100vw, calc((100vh - 4rem) * 16 / 9));
+  margin-inline: auto;
+}
+.mono-arcade.is-full .mono-arcade-pad {
+  display: none;
+}
+
+@container (max-width: 520px) {
+  .mono-arcade-overlay {
+    padding: 0.25rem;
+  }
+  .mono-arcade-overlay.is-title::after {
+    left: 0;
+    width: 23%;
+    height: 65%;
+  }
+  .mono-arcade-card {
+    gap: 0.2rem;
+    max-width: 80%;
+    padding: 0.4rem 0.7rem;
+    border-radius: 9px;
+  }
+  .mono-arcade-eyebrow {
+    font-size: 0.5rem;
+  }
+  .mono-arcade-heading {
+    font-size: clamp(0.7rem, 4cqw, 1.25rem);
+  }
+  .mono-arcade-story,
+  .mono-arcade-controls {
+    font-size: clamp(0.55rem, 1.9cqw, 0.65rem);
+    line-height: 1.2;
+  }
+  .mono-arcade-btn {
+    padding: 0.35rem 0.7rem;
+    font-size: 0.5rem;
+  }
+}
+@media (max-width: 639px) {
+  .mono-arcade {
+    border-radius: 12px;
+  }
+  .mono-arcade-hud {
+    gap: 0.55rem 0.75rem;
+    padding: 0.7rem 0.6rem 0.55rem;
+  }
+  .mono-arcade-stat b {
+    font-size: 0.56rem;
+  }
+  .mono-arcade-record {
+    display: none;
+  }
+}
+</style>

@@ -12,10 +12,13 @@ export const plain = (text) =>
   text
     .toLowerCase()
     .replace(/[ɓɗƴŋ]/g, (c) => HOOKS[c])
+    .replace(/\u2019/g, "'")
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
 
 export const nbsp = (text) => text.replace(/ ([:;?!»%])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
+/** Apostrophe d'imprimerie : l'encre → l’encre */
+export const curly = (text) => text.replace(/(\p{L})'(?=\p{L})/gu, '$1\u2019')
 
 function push(list, text, kind) {
   for (const word of text.split(/\s+/)) if (word) list.push({ text: word, kind, key: plain(word) })
@@ -62,9 +65,26 @@ function glue(body) {
     wrap.append(before ?? '', formula, after ?? '')
   }
 }
-function typesetFrench(body) {
+/** Le texte d'un article, hors code et formules : apostrophes, puis espaces du français */
+function typesetBody(body, french) {
   const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT)
-  while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('code, pre, .katex')) walker.currentNode.nodeValue = nbsp(walker.currentNode.nodeValue)
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    if (node.parentElement.closest('code, pre, .katex')) continue
+    node.nodeValue = french ? nbsp(curly(node.nodeValue)) : curly(node.nodeValue)
+  }
+}
+
+/** Les titres d'un article partent du niveau 2, sous celui de la page, quel que soit leur niveau dans la source */
+function level(body) {
+  const heads = [...body.querySelectorAll('h2, h3, h4')]
+  const shift = Math.min(...heads.map(({ tagName }) => +tagName[1])) - 2
+  if (!heads.length || !shift) return
+  for (const head of heads) {
+    const next = body.ownerDocument.createElement(`h${head.tagName[1] - shift}`)
+    next.append(...head.childNodes)
+    head.replaceWith(next)
+  }
 }
 
 /** Sommaire et ancres d'un article : { html, toc: [{ id, html, at }] }, `at` entre 0 et 1 */
@@ -72,8 +92,9 @@ const outlines = new WeakMap()
 export function outline(article) {
   if (!outlines.has(article)) {
     const body = new DOMParser().parseFromString(article.html, 'text/html').body
-    if (article.bodyLang !== 'en') typesetFrench(body)
+    typesetBody(body, article.bodyLang !== 'en')
     glue(body)
+    level(body)
     const total = Math.max(1, wordsOf(article).length)
     const toc = []
     ;[...body.children].forEach((node) => {

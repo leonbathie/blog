@@ -18,11 +18,11 @@ export const VIEW_H = 180
 
 // Assets are optional: a failed or still-loading image leaves the vector world playable.
 const artwork = {}
-function getArtwork(name, extension) {
+function getArtwork(name) {
   if (typeof Image === 'undefined') return null
   if (!artwork[name]) {
     const img = new Image()
-    img.src = `${import.meta.env.BASE_URL}arcade/${name}.${extension}`
+    img.src = `${import.meta.env.BASE_URL}arcade/${name}.webp`
     artwork[name] = img
   }
   const img = artwork[name]
@@ -105,7 +105,7 @@ function sky(ctx) {
 
 /** Étoiles et ville : plans lointains, dessinés en coordonnées écran */
 function parallax(ctx, cam) {
-  const village = getArtwork('village', 'png')
+  const village = getArtwork('village')
   if (village) {
     // A slow camera drift gives the illustrated village depth without a visible
     // repeating seam. Keep the whole viewport covered even during jumps.
@@ -160,7 +160,7 @@ function parallax(ctx, cam) {
 
 /** A separate, illustrated sky world: the existing village stays untouched. */
 function paradise(ctx, state, cam, t) {
-  const art = getArtwork('paradise', 'png')
+  const art = getArtwork('paradise')
   if (art) {
     // Cover the viewport at every height, with a restrained vertical drift.
     const height = VIEW_H + 60
@@ -379,7 +379,7 @@ function walkers(ctx, state, cam, t) {
       continue
     }
     const runner = w.kind === 'runner'
-    const robot = getArtwork('robot', 'png')
+    const robot = getArtwork('robot')
     if (robot) {
       ctx.save()
       ctx.imageSmoothingEnabled = true
@@ -499,7 +499,7 @@ function drawMonkey(ctx, w, t, player) {
   const y = Math.round(w.y + w.h)
   const warning = w.throwWindup > 0
   const flip = (w.dir || (player.x < w.x ? -1 : 1)) < 0 ? 1 : -1
-  const monkey = getArtwork('monkey', 'png')
+  const monkey = getArtwork('monkey')
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(flip, 1)
@@ -587,7 +587,7 @@ function player(ctx, state, scale = [1, 1], t = 0) {
   const p = state.player
   const x = Math.round(p.x)
   const y = Math.round(p.y)
-  const animatedExplorer = getArtwork('explorer-animated', 'png')
+  const animatedExplorer = getArtwork('explorer-animated')
   if (animatedExplorer) {
     // Grounded distance rather than time keeps each step tied to movement.
     const walking = p.onGround && p.groundTravel > 0.001
@@ -607,7 +607,7 @@ function player(ctx, state, scale = [1, 1], t = 0) {
     ctx.restore()
     return
   }
-  const explorer = getArtwork('explorer', 'png')
+  const explorer = getArtwork('explorer')
   if (explorer) {
     const walking = p.onGround && Math.abs(p.vx) > 0.2
     const bounce = walking ? Math.abs(Math.sin(p.anim / 6)) : 0

@@ -1,153 +1,173 @@
 <script setup>
-import { computed, inject, ref } from 'vue'
-import RichText from '../../../components/RichText.vue'
-import { BNE_WINDOW, CALIBRATION, glitchOutcome } from '../../../core/lab-math.js'
+import { computed, reactive, ref } from 'vue'
+import { useCanvas } from '../../../core/canvas.js'
+import { ASM_PIPELINE, BNE_WINDOW, CALIBRATION, glitchOutcome } from '../../../core/lab-math.js'
+import { clamp, mix, noise, smooth, still } from '../../../core/motion.js'
+import { rule } from '../etching.js'
+import { inks } from '../print.js'
+import { lang, num, t } from '../text.js'
+import Slider from './Slider.vue'
 
-/** Module 3.3 — Banc d'injection de fautes Faulty Cat (saut d'instruction BNE). */
-const mono = inject('mono')
+/** Fig. 2 : l'alimentation de la puce, une ligne par tir */
+const [FIRST, LAST] = [100, 300] // retards tracés, en ns
+const SPAN = 380 // durée tracée après 60 ns
+const COUNT = 41
 
-const offset = ref(145)
-const width = ref(25)
-const volt = ref(1.65)
-
-const outcome = computed(() => glitchOutcome({ offset: offset.value, width: width.value, volt: volt.value }))
-const brownout = computed(() => outcome.value.brownout)
-const success = computed(() => outcome.value.success)
-
-const status = computed(() => {
-  if (success.value) {
-    return {
-      badge: 'STATUS : INSTRUCTION SKIPPED (BOOTLOADER UNLOCKED)',
-      badgeClass: 'border-emerald-500 bg-emerald-500/15 font-bold text-emerald-600 dark:text-emerald-400',
-      label: '[SUCCÈS EMFI]',
-      labelClass: 'text-emerald-600 dark:text-emerald-400',
-      text: String.raw`Violation du temps de setup pendant le cycle ` + '`FETCH/DECODE`' + String.raw` à $t=${offset.value}\text{ ns}$. L'instruction ` + '`BNE 0x08000190`' + ' a été corrompue en `NOP`. Accès shell UART déverrouillé.',
-    }
-  }
-  if (brownout.value) {
-    return {
-      badge: 'STATUS : MCU BROWNOUT RESET (CRASH)',
-      badgeClass: 'border-rose-500 bg-rose-500/15 font-bold text-rose-500',
-      label: '[CRASH SILICIUM]',
-      labelClass: 'text-rose-500',
-      text: String.raw`Impulsion trop profonde ($-\Delta V = ${volt.value.toFixed(2)}\text{ V}$) ou trop large ($${width.value}\text{ ns}$). Le détecteur de sous-tension (BOD) a réinitialisé le microcontrôleur.`,
-    }
-  }
-  return {
-    badge: 'STATUS : SECURE BOOT LOCKED (NO FAULT)',
-    badgeClass: 'border-zinc-500/30 bg-zinc-500/10 text-mono-muted',
-    label: '[MANQUÉ]',
-    labelClass: 'text-amber-500',
-    text: String.raw`Le glitch à $t=${offset.value}\text{ ns}$ est hors de la fenêtre critique de décodage $[${BNE_WINDOW.start}\text{–}${BNE_WINDOW.end}\text{ ns}]$ ou d'amplitude insuffisante. La signature RSA bloque l'exécution.`,
-  }
-})
-
-function calibrate() {
-  offset.value = CALIBRATION.offset
-  width.value = CALIBRATION.width
-  volt.value = CALIBRATION.volt
-  mono.showToast("Paramètres Faulty Cat calibrés sur la fenêtre d'instruction BNE")
+const set = reactive({ offset: 150, width: 25, volt: 1.95 })
+const tally = reactive({ shots: 0, hits: 0 })
+const verdict = ref('idle')
+const ns = (n) => t('lab.glitch.ns', { n: num(n) })
+function judge({ offset, width, volt }) {
+  const { inWindow, brownout, success } = glitchOutcome({ offset, width, volt })
+  return brownout ? 'brownout' : success ? 'success' : inWindow ? 'weak' : 'missed'
 }
 
-// Oscilloscope : rail VCC 3.3 V et fenêtre de décodage
-const W = 600
-const H = 165
-const PAD = 40
-const MAX_NS = 340
-const span = W - PAD - 20
-const Y_NOMINAL = 40
+const canvas = ref(null)
+const shown = { ...set }
+let fired = 0 // début du tir en cours
+const { wake } = useCanvas(canvas, draw, { repaint: [() => ({ ...set }), lang, inks, verdict], margin: '120px 0px' })
 
-const scope = computed(() => {
-  const xStart = PAD + (offset.value / MAX_NS) * span
-  const xEnd = PAD + ((offset.value + width.value) / MAX_NS) * span
-  const yDrop = Y_NOMINAL + (volt.value / 3.3) * 110
-  return {
-    path: `M ${PAD} ${Y_NOMINAL} L ${xStart} ${Y_NOMINAL} L ${xStart + 4} ${yDrop} L ${xEnd - 4} ${yDrop} L ${xEnd} ${Y_NOMINAL} L ${W - 15} ${Y_NOMINAL}`,
-    color: success.value ? '#10B981' : brownout.value ? '#F43F5E' : '#38BDF8',
-    winStart: PAD + (BNE_WINDOW.start / MAX_NS) * span,
-    winWidth: ((BNE_WINDOW.end - BNE_WINDOW.start) / MAX_NS) * span,
+function fire() {
+  if (fired) return
+  verdict.value = 'idle'
+  fired = performance.now()
+  if (still.value) land()
+  wake()
+}
+function land() {
+  fired = 0
+  verdict.value = judge(set)
+  tally.shots++
+  if (verdict.value === 'success') tally.hits++
+}
+
+/** Tension au temps x, en ns, pour un tir de retard `offset` : 1 = nominale, 0 = masse */
+function supply(x, { offset, width, volt }) {
+  const dip = smooth(offset - 4, offset + 5, x) * (1 - smooth(offset + width - 3, offset + width + 9, x))
+  const after = x - offset - width
+  const ring = after > 0 ? 0.16 * Math.sin(after * 0.34) * Math.exp(-after / 26) : 0
+  const depth = Math.min(1.05, volt / 2.35)
+  if (glitchOutcome({ offset, width, volt }).brownout && after > 18) return 0.04
+  return 1 - dip * depth + ring * depth
+}
+
+function draw(ctx, { w, h, now, dt, still: calm }) {
+  let busy = false
+  for (const key of Object.keys(shown)) {
+    const gap = set[key] - shown[key]
+    if (calm || Math.abs(gap) < 0.01) shown[key] = set[key]
+    else {
+      shown[key] += gap * (1 - Math.exp(-dt * 12))
+      busy = true
+    }
   }
-})
+  const { ink, paper, hot } = inks.value
+  const narrow = w < 620
+  const [x0, x1] = [narrow ? 4 : 64, w - (narrow ? 4 : 20)]
+  const X = (time) => x0 + ((time - 60) / SPAN) * (x1 - x0)
+  const [top, bottom] = [58, h - 34]
+  const tall = (bottom - top) * 0.13
+  const points = narrow ? 120 : 260
+  const Y = (offset) => mix(top + tall, bottom, (offset - FIRST) / (LAST - FIRST))
+
+  const trace = (offset, thick, color, until = 1) => {
+    const y = Y(offset)
+    const shot = { ...shown, offset }
+    const path = []
+    for (let i = 0; i <= points * until; i++) {
+      const time = 60 + (i / points) * SPAN
+      const v = supply(time, shot) + (noise(i * 31 + Math.round(offset) * 7) - 0.5) * 0.035
+      path.push(X(time), y - v * tall, thick * (0.45 + 0.9 * (1 - clamp(v))))
+    }
+    ctx.beginPath()
+    ctx.moveTo(path[0], y + 2)
+    for (let i = 0; i < path.length; i += 3) ctx.lineTo(path[i], path[i + 1])
+    ctx.lineTo(path.at(-3), y + 2)
+    ctx.fillStyle = paper
+    if (thick === 1) ctx.globalAlpha = 0.72
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.fillStyle = color
+    rule(ctx, path)
+    return path
+  }
+
+  let mine = false
+  const firing = fired ? clamp((now - fired) / 620) : 1
+  const own = () => {
+    mine = true
+    const outcome = judge(set)
+    const path = trace(shown.offset, 2.3, !fired && verdict.value === 'success' && outcome === 'success' ? hot : ink, firing)
+    ctx.fillStyle = hot
+    ctx.beginPath()
+    if (fired) ctx.arc(path.at(-3), path.at(-2), 6, 0, 7)
+    else ctx.arc(X(shown.offset + shown.width / 2), Y(shown.offset) + 9, 4.5, 0, 7)
+    ctx.fill()
+  }
+  for (let i = 0; i < COUNT; i++) {
+    const offset = mix(FIRST, LAST, i / (COUNT - 1))
+    if (!mine && offset >= shown.offset) own()
+    trace(offset, 1, glitchOutcome({ ...shown, offset }).success ? hot : ink)
+  }
+  if (!mine) own()
+
+  // La fenêtre où passe l'instruction visée, par transparence
+  const [a, b] = [X(BNE_WINDOW.start), X(BNE_WINDOW.end)]
+  ctx.fillStyle = ink
+  ctx.globalAlpha = 0.09
+  ctx.fillRect(a, 30, b - a, bottom - 30)
+  ctx.globalAlpha = 1
+  ctx.textAlign = 'center'
+  ctx.font = `italic ${narrow ? 14 : 16}px "Libertinus Serif", Georgia, serif`
+  ctx.fillText(t('lab.glitch.window'), (a + b) / 2, 20)
+  ctx.font = `${narrow ? 14 : 16}px "Libertinus Serif", Georgia, serif`
+  for (let time = 100; time <= 400; time += 100) {
+    ctx.fillRect(X(time) - 0.5, bottom + 4, 1, 7)
+    ctx.fillText(ns(time), X(time), bottom + 28)
+  }
+  if (fired) {
+    if (firing === 1) land()
+    busy = true
+  }
+  return busy
+}
+const story = computed(() => t(`lab.glitch.${verdict.value}`, { a: BNE_WINDOW.start, b: BNE_WINDOW.end }))
 </script>
 
 <template>
-  <div class="space-y-6 rounded-lg border border-mono-line bg-mono-panel/80 p-5 sm:p-8">
-    <div class="flex flex-col justify-between gap-4 border-b border-mono-line pb-6 md:flex-row md:items-center">
-      <div class="min-w-0">
-        <span class="font-mono text-xs uppercase text-mono-accent">// MODULE 3.3 : HARDWARE FAULT INJECTION BENCH</span>
-        <h2 class="mt-1 font-serif text-2xl text-mono-ink sm:text-3xl">Banc d'Injection de Fautes <em>Faulty Cat</em> (Instruction Skip Simulator)</h2>
-        <RichText
-          tag="p"
-          class="mt-1 text-sm text-mono-muted"
-          text="Calibrez le délai d'impulsion ($\Delta t$) et la largeur du glitch ($\delta$) pour perturber le rail d'alimentation $\text{V}_{\text{CC}}$ pile pendant le cycle de décodage de l'instruction critique `BNE secure_lock` d'un microcontrôleur cible."
-        />
+  <div class="mono-lab">
+    <canvas ref="canvas" class="mono-lab__figure" role="img" :aria-label="t('lab.glitch.alt')" />
+    <div class="mono-lab__panel">
+      <div class="mono-lab__settings">
+        <Slider v-model="set.offset" :label="t('lab.glitch.offset')" :text="ns(set.offset)" :min="100" :max="300" :step="1" />
+        <Slider v-model="set.width" :label="t('lab.glitch.width')" :text="ns(set.width)" :min="5" :max="80" :step="1" />
+        <Slider v-model="set.volt" :label="t('lab.glitch.volt')" :text="t('lab.glitch.v', { n: num(set.volt, 2) })" :min="1" :max="3" :step="0.05" />
+        <div class="mono-choices">
+          <button type="button" class="mono-btn mono-lab__go" @click="fire">{{ t('lab.glitch.fire') }}</button>
+          <button type="button" class="mono-btn" @click="Object.assign(set, CALIBRATION)">{{ t('lab.glitch.calibrate') }}</button>
+        </div>
       </div>
-      <div class="shrink-0 rounded border px-3 py-2 font-mono text-xs" :class="status.badgeClass" role="status">{{ status.badge }}</div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
-      <div class="space-y-5 font-mono text-xs">
-        <div>
-          <div class="mb-1.5 flex justify-between gap-2">
-            <RichText tag="label" for="mono-offset" class="text-mono-muted" text="Délai d'impulsion ($\Delta t$ après Trigger) :" />
-            <span class="shrink-0 font-bold text-mono-ink">{{ offset }} ns</span>
-          </div>
-          <input id="mono-offset" v-model.number="offset" type="range" min="50" max="300" step="5" class="w-full cursor-pointer accent-mono-accent" />
-        </div>
-        <div>
-          <div class="mb-1.5 flex justify-between gap-2">
-            <RichText tag="label" for="mono-width" class="text-mono-muted" text="Largeur d'impulsion ($\delta$) :" />
-            <span class="shrink-0 font-bold text-mono-ink">{{ width }} ns</span>
-          </div>
-          <input id="mono-width" v-model.number="width" type="range" min="5" max="90" step="5" class="w-full cursor-pointer accent-mono-accent" />
-        </div>
-        <div>
-          <div class="mb-1.5 flex justify-between gap-2">
-            <RichText tag="label" for="mono-volt" class="text-mono-muted" text="Chute de Tension ($\Delta V_{\text{glitch}}$) :" />
-            <span class="shrink-0 font-bold text-mono-ink">-{{ volt.toFixed(2) }} V</span>
-          </div>
-          <input id="mono-volt" v-model.number="volt" type="range" min="0.5" max="2.8" step="0.05" class="w-full cursor-pointer accent-mono-accent" />
-        </div>
-
-        <div class="space-y-1 overflow-x-auto rounded border border-zinc-800 bg-zinc-900 p-3 text-[11px] text-zinc-200">
-          <div class="text-zinc-500">// Pipeline ASM Cible (ARM Cortex-M)</div>
-          <div class="whitespace-nowrap">0x08000140: <span class="text-sky-400">BL</span> verify_rsa_sig</div>
-          <div class="whitespace-nowrap">0x08000144: <span class="text-sky-400">CMP</span> R0, #0x00</div>
-          <div class="whitespace-nowrap rounded bg-orange-400/20 px-1 font-bold text-orange-300">0x08000146: BNE 0x08000190 &lt;-- CIBLE (175-205ns)</div>
-          <div class="whitespace-nowrap">0x08000148: <span class="text-emerald-400">BL</span> unlock_debug_uart</div>
-        </div>
-
-        <button type="button" class="w-full rounded border border-mono-accent px-3 py-2 text-mono-accent transition hover:bg-mono-accent/10" @click="calibrate">
-          Calibrer automatiquement sur la fenêtre [190ns, 25ns, -1.95V]
-        </button>
-      </div>
-
-      <div class="flex min-w-0 flex-col justify-between space-y-4 lg:col-span-2">
-        <div class="rounded border border-zinc-800 bg-zinc-950 p-4">
-          <div class="mb-2 flex flex-wrap justify-between gap-2 font-mono text-[11px] text-zinc-400">
-            <span>OSCILLOSCOPE : TRACE VCC (3.3V) &amp; FENÊTRE D'INSTRUCTION</span>
-            <span class="text-sky-400">TRIGGER: HIGH</span>
-          </div>
-          <svg viewBox="0 0 600 185" class="h-44 w-full overflow-visible" role="img" aria-label="Oscilloscope du rail d'alimentation">
-            <rect :x="scope.winStart" y="15" :width="scope.winWidth" :height="H - 25" fill="rgba(217, 93, 57, 0.16)" stroke="#D95D39" stroke-dasharray="3,3" />
-            <text :x="scope.winStart - 10" y="12" class="fill-orange-300 font-mono text-[9px]">FENÊTRE BNE ({{ BNE_WINDOW.start }}-{{ BNE_WINDOW.end }}ns)</text>
-            <line :x1="PAD" :y1="Y_NOMINAL" :x2="W - 15" :y2="Y_NOMINAL" stroke="#27272a" stroke-dasharray="2,2" />
-            <line :x1="PAD" y1="125" :x2="W - 15" y2="125" stroke="#7f1d1d" stroke-dasharray="4,4" />
-            <text x="4" :y="Y_NOMINAL + 3" class="fill-zinc-400 font-mono text-[10px]">3.3V</text>
-            <text x="4" y="128" class="fill-rose-500 font-mono text-[9px]">BOD</text>
-            <path :d="scope.path" fill="none" :stroke="scope.color" stroke-width="2.5" />
-            <line :x1="PAD" :y1="H - 10" :x2="W - 15" :y2="H - 10" stroke="#3f3f46" />
-            <text :x="PAD" :y="H + 5" class="fill-zinc-500 font-mono text-[10px]">0 ns (Trigger)</text>
-            <text :x="W - 65" :y="H + 5" class="fill-zinc-500 font-mono text-[10px]">340 ns</text>
-          </svg>
-        </div>
-
-        <div class="rounded border border-mono-line bg-mono-surface p-4 font-mono text-xs leading-relaxed text-mono-ink/85" aria-live="polite">
-          <span class="font-bold" :class="status.labelClass">{{ status.label }}</span>
-          {{ ' ' }}
-          <RichText :text="status.text" />
-        </div>
+      <div class="mono-lab__reading">
+        <p class="mono-lab__verdict" :class="{ 'is-hot': verdict === 'success' }" role="status">{{ story }}</p>
+        <p class="mono-note">{{ t('lab.glitch.tally', { n: num(tally.shots), ok: num(tally.hits) }) }}</p>
+        <p class="mono-note mono-lab__code">{{ t('lab.glitch.code') }}</p>
+        <pre class="mono-asm"><span v-for="line in ASM_PIPELINE" :key="line.addr" :class="{ 'is-target': line.tone === 'target', 'is-skipped': line.tone === 'target' && verdict === 'success' }">{{ line.addr }}  {{ line.op.padEnd(4) }}{{ line.arg }}
+</span></pre>
       </div>
     </div>
   </div>
 </template>
+
+<style>
+.mono-asm {
+  overflow-x: auto;
+  font: 1rem/1.6 var(--mono-code);
+}
+.mono-asm .is-target {
+  color: var(--mono-red);
+  font-weight: 700;
+}
+.mono-asm .is-skipped {
+  text-decoration: line-through;
+}
+</style>

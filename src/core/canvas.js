@@ -2,6 +2,8 @@ import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { hasGpu } from './gpu.js'
 import { still } from './motion.js'
 
+/** Une fois la page peinte : ouvrir la carte graphique prend du temps, le texte passe d'abord */
+const afterPaint = (fn) => requestAnimationFrame(() => setTimeout(fn))
 const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 60))
 const waiting = new Set()
 /** Prépare d'avance, une par une et aux moments creux, les toiles WebGL que le visiteur n'a pas encore atteintes */
@@ -26,6 +28,7 @@ function clear(ctx, view) {
  *
  * `draw(pen, view)` renvoie true pour être rappelée à l'image suivante.
  * `open(canvas)` donne ce qui dessine : un contexte 2D, ou tout objet avec dispose() quand `gpu` est vrai.
+ * Si cet objet a une promesse `ready`, la toile reste vide jusqu'à ce qu'elle soit tenue et remise à null.
  * `begin(pen, view)` prépare chaque image ; en 2D, elle efface la toile.
  * `resized(view, pen)` prépare ce qui dépend de la taille ; refit() la redemande quand le contenu change.
  * En mouvement réduit, et sans carte graphique, une seule image fixe est dessinée (`view.still`).
@@ -45,6 +48,7 @@ export function useCanvas(
   let asked = true
   let visible = false
   let stale = true
+  let opening = false
   let intersection = null
   let size = null
 
@@ -64,7 +68,7 @@ export function useCanvas(
 
   function frame(now) {
     raf = 0
-    if (!pen || !view.w || !view.h) return
+    if (!pen || pen.ready || !view.w || !view.h) return
     if (struggles(now)) return fit()
     if (!asked && now - last < every(view) - 4) {
       raf = requestAnimationFrame(frame)
@@ -93,8 +97,19 @@ export function useCanvas(
     view.dpr = Math.max(Math.min(1, own), Math.min(maxDpr, own) * quality)
     el.width = Math.round(view.w * view.dpr)
     el.height = Math.round(view.h * view.dpr)
-    pen ??= open(el)
-    if (!pen) return
+    if (!pen) {
+      if (opening) return
+      opening = true
+      const start = () => {
+        opening = false
+        if (canvas.value !== el) return
+        pen = open(el)
+        pen?.ready?.then(refit)
+        if (pen && !pen.ready) fit()
+      }
+      return gpu ? afterPaint(start) : start()
+    }
+    if (pen.ready) return
     resized?.(view, pen)
     cancelAnimationFrame(raf)
     raf = 0
