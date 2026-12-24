@@ -1,13 +1,13 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, provide, reactive, ref } from 'vue'
 // Le socle d'abord : le style de chaque composant vient ensuite le préciser.
 import './theme.css'
 import { dyeVars } from './dyes.js'
 import village from './img/village.webp'
 import { warm } from './swatch.js'
 import { warmUp } from './canvas.js'
-import { content, lang, t } from './text.js'
+import { usePages, usePageTitle } from '../../core/pages.js'
+import { content, t } from './text.js'
 import Career from './components/Career.vue'
 import Forms from './components/Forms.vue'
 import Go from './components/Go.vue'
@@ -30,9 +30,6 @@ import Veil from './components/Veil.vue'
  * L'accueil est une seule longue page : #/recherche, #/labo, #/projets et #/parcours
  * mènent à leur section, derrière un voile. #/recherche/<article> ouvre la lecture.
  */
-const route = useRoute()
-const router = useRouter()
-const root = document.documentElement
 
 /* ---------- Ce que partagent les composants ---------- */
 const toast = reactive({ text: '', show: false })
@@ -45,12 +42,7 @@ function say(text) {
 /** Domaine choisi dans la section Recherche */
 const filter = ref('')
 
-/* ---------- Adresse affichée : elle ne change qu'une fois le voile fermé ---------- */
-const snapshot = () => ({ name: String(route.name ?? 'home'), slug: String(route.params.slug ?? ''), module: String(route.params.module ?? ''), hash: route.hash })
-const shown = shallowRef(snapshot())
-const reading = computed(() => shown.value.name === 'article')
-const article = computed(() => (reading.value ? (content.value.articles.find((a) => a.slug === shown.value.slug) ?? null) : null))
-
+/* ---------- Adresses ---------- */
 const ANCHORS = { articles: 'recherche', lab: 'labo', arena: 'labo', projects: 'projets', about: 'parcours' }
 const anchorOf = (s) => (s.name === 'home' ? s.hash.slice(1) : ANCHORS[s.name])
 const LABELS = { articles: 'nav.research', lab: 'nav.lab', arena: 'nav.lab', projects: 'nav.projects', about: 'nav.career' }
@@ -58,7 +50,7 @@ const labelOf = (s) => (s.name === 'article' ? '' : s.hash === '#formes' ? t('na
 
 /* ---------- Montage : l'accueil d'abord, puis une section par image, pour ne pas faire attendre ---------- */
 const LAST = 6
-const stage = ref(shown.value.name === 'home' && !shown.value.hash ? 0 : LAST)
+const stage = ref(LAST)
 let growing = 0
 function grow() {
   if (stage.value >= LAST) return
@@ -70,108 +62,52 @@ function grow() {
   )
 }
 
+/* ---------- Pages : l'adresse affichée ne change qu'une fois le voile fermé ---------- */
 const veil = ref(null)
 const nav = ref(null)
 const reader = ref(null)
-let wanted = null
-let turn = 0
-
-function place(target, { at = null, y = null } = {}) {
-  if (y !== null) return window.scrollTo(0, y)
-  if (target.name === 'article') return at ? reader.value?.seek(at) : window.scrollTo(0, 0)
-  const el = document.getElementById(anchorOf(target))
-  window.scrollTo(0, el ? el.getBoundingClientRect().top + window.scrollY : 0)
-}
-
-async function travel(options = {}) {
-  const ticket = ++turn
-  const next = snapshot()
-  await veil.value?.cover(labelOf(next))
-  if (ticket !== turn) return
-  shown.value = next
-  stage.value = LAST
-  await nextTick()
-  place(next, options)
-  nav.value?.refresh()
-  await veil.value?.reveal()
-}
-
-/** Va quelque part ; recliquer sur l'adresse courante y ramène */
-function go(to, options = {}) {
+const lab = (page) => page.name === 'lab' || page.name === 'arena'
+const { shown, go: travel } = usePages({
+  leave: (next) => veil.value?.cover(labelOf(next)),
+  swap: () => (stage.value = LAST),
+  place(page, { at }) {
+    if (page.name === 'article') return at ? reader.value?.seek(at) : window.scrollTo(0, 0)
+    const el = document.getElementById(anchorOf(page))
+    window.scrollTo(0, el ? el.getBoundingClientRect().top + window.scrollY : 0)
+  },
+  enter() {
+    nav.value?.refresh()
+    return veil.value?.reveal()
+  },
+  // Un onglet du labo change de module sur place, sans voile ni saut
+  quiet: (next, previous, { back, quiet }) => lab(next) && (quiet || (back && lab(previous))),
+})
+if (shown.value.name === 'home' && !shown.value.hash) stage.value = 0
+function go(to, options) {
   nav.value?.close()
-  const target = router.resolve(to)
-  if (target.fullPath === route.fullPath) return travel(options)
-  wanted = options
-  return router.push(to)
+  return travel(to, options)
 }
+provide('pages', { go })
 provide('trame', { go, say, filter })
 
-/* ---------- Précédent / Suivant : chaque page garde son défilement ---------- */
-const spots = new Map()
-const position = () => window.history.state?.position ?? 0
-let current = position()
-let left = current
-const stopBefore = router.beforeEach(() => {
-  left = current
-  spots.set(left, window.scrollY)
-})
-const stopAfter = router.afterEach(() => (current = position()))
-
-watch(
-  () => route.fullPath,
-  () => {
-    // Sans passer par go() et à une autre place dans l'historique : c'est Précédent ou Suivant.
-    const back = !wanted && position() !== left
-    const options = wanted ?? {}
-    wanted = null
-    const next = snapshot()
-    const same = shown.value
-    // Un onglet du labo change de module sur place, sans voile ni saut.
-    const lab = (s) => s.name === 'lab' || s.name === 'arena'
-    if (lab(next) && (options.quiet || (back && lab(same)))) return (shown.value = next)
-    if (next.name === same.name && next.slug === same.slug && next.module === same.module && next.hash === same.hash) return
-    travel(back && spots.has(position()) ? { y: spots.get(position()) } : options)
-  },
-)
-
-/* ---------- Onglet et langue du document ---------- */
-watch(
-  [lang, shown],
-  () => {
-    root.lang = lang.value
-    const page = article.value?.title ?? (shown.value.name === 'home' ? t('title') : labelOf(shown.value))
-    document.title = `${page} — ${content.value.profile.name}`
-  },
-  { immediate: true },
-)
+const reading = computed(() => shown.value.name === 'article')
+const article = computed(() => (reading.value ? (content.value.articles.find((a) => a.slug === shown.value.slug) ?? null) : null))
+usePageTitle(() => article.value?.title ?? (shown.value.name === 'home' ? t('title') : labelOf(shown.value)))
 
 let later = 0
-onMounted(async () => {
-  window.history.scrollRestoration = 'manual'
+onMounted(() => {
   grow()
   // Une fois l'étoffe de l'accueil tissée
   later = setTimeout(() => {
     warm()
     warmUp()
   }, 2800)
-  await nextTick()
-  if (shown.value.name === 'home' && !shown.value.hash) return
-  place(shown.value)
-  // Les polices changent la hauteur des sections : on se recale si le visiteur n'a pas bougé.
-  const y = window.scrollY
-  await document.fonts?.ready
-  if (Math.abs(window.scrollY - y) < 4) place(shown.value)
 })
 onBeforeUnmount(() => {
-  turn++
   clearTimeout(toastTimer)
   clearTimeout(later)
   cancelAnimationFrame(growing)
-  stopBefore()
-  stopAfter()
-  window.history.scrollRestoration = 'auto'
-  root.classList.remove('tr-locked')
-  root.lang = 'fr'
+  document.documentElement.classList.remove('tr-locked')
 })
 </script>
 

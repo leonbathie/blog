@@ -1,5 +1,6 @@
+import { hasGpu, takeBench } from '../../core/gpu.js'
 import { createChart } from './chart.js'
-import { bench, createCloth, hasGpu } from './cloth.js'
+import { createCloth } from './cloth.js'
 import { threads } from './dyes.js'
 
 /**
@@ -11,8 +12,7 @@ let loom = null
 
 function open(width, height) {
   if (!loom || loom.cloth.gl?.isContextLost()) {
-    const canvas = loom ? document.createElement('canvas') : bench
-    loom = { cloth: hasGpu() ? createCloth(canvas) : createChart(document.createElement('canvas')), card: null }
+    loom = { cloth: hasGpu() ? createCloth(takeBench()) : createChart(document.createElement('canvas')), card: null }
   }
   const { canvas } = loom.cloth
   if (canvas.width < width) canvas.width = width

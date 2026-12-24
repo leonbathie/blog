@@ -1,3 +1,5 @@
+import { GL_OPTIONS, link } from '../../core/gpu.js'
+
 /**
  * Le tissu, dessiné fil par fil en WebGL2.
  *
@@ -195,54 +197,11 @@ void main() {
 /** '#rrggbb' → [r, v, b] en lumière, de 0 à 1 */
 export const linear = (hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)
 
-function link(gl) {
-  const made = gl.createProgram()
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
-  ]) {
-    const shader = gl.createShader(type)
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    gl.attachShader(made, shader)
-  }
-  gl.linkProgram(made)
-  if (!gl.getProgramParameter(made, gl.LINK_STATUS)) {
-    const log = gl.getAttachedShaders(made).map((s) => gl.getShaderInfoLog(s)).join('\n')
-    throw new Error(`tissu : ${gl.getProgramInfoLog(made)} ${log}`)
-  }
-  return made
-}
-
-const OPTIONS = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false }
-
-/** Toile hors écran : elle dit ce que vaut la machine, puis sert de métier aux petits tissus (swatch.js) */
-export const bench = document.createElement('canvas')
-let able = null
-/**
- * Vrai si WebGL2 tourne sur une carte graphique. Simulé par le processeur, il ne ferait pas
- * dix images par seconde : on tisse alors à plat, avec chart.js.
- */
-export function hasGpu() {
-  if (able !== null) return able
-  const gl = bench.getContext('webgl2', OPTIONS)
-  let name = gl?.getParameter(gl.RENDERER) ?? ''
-  // Chrome et Safari cachent le vrai nom derrière une extension que Firefox déconseille
-  if (/^webkit/i.test(name)) name = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
-  return (able = !!gl && !/swiftshader|llvmpipe|softpipe|basic render|software/i.test(name))
-}
-
 /** Monte un métier sur une toile */
 export function createCloth(canvas) {
-  const gl = canvas.getContext('webgl2', OPTIONS)
+  const gl = canvas.getContext('webgl2', GL_OPTIONS)
   if (!gl) return null
-  const program = link(gl)
-  const at = {}
-  const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS)
-  for (let i = 0; i < count; i++) {
-    const { name } = gl.getActiveUniform(program, i)
-    at[name.replace('[0]', '')] = gl.getUniformLocation(program, name)
-  }
+  const { program, at } = link(gl, VERTEX, FRAGMENT, 'tissu')
   gl.useProgram(program)
   gl.bindVertexArray(gl.createVertexArray())
   gl.enable(gl.BLEND)

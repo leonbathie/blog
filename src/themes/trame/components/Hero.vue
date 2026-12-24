@@ -1,7 +1,7 @@
 <script setup>
 import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue'
 import { useCanvas } from '../canvas.js'
-import { hasGpu } from '../cloth.js'
+import { hasGpu } from '../../../core/gpu.js'
 import { STRIP, compose, inked, letters, lettersWith } from '../draft.js'
 import { dye } from '../dyes.js'
 import { plain, wordsOf } from '../words.js'

@@ -1,11 +1,8 @@
-import { computed } from 'vue'
-import { lang, setLang } from '../../core/i18n.js'
-import { contentIn } from '../../content/index.js'
-import { nbsp } from './words.js'
+import { translator } from '../../core/typography.js'
 
 /**
  * Textes d'interface de la forme « Trame », en français et en anglais.
- * Le contenu (articles, profil, projets) vient de contentIn(), dans la même langue.
+ * Le contenu (articles, profil, projets) vient de core/typography.js, dans la même langue.
  */
 const DICT = {
   fr: {
@@ -314,54 +311,5 @@ const DICT = {
   },
 }
 
-const lookup = (table, key) => key.split('.').reduce((node, part) => (node == null ? undefined : node[part]), table)
-
-/** Espaces insécables du français, pour qu'un « : » ou un « ? » ne parte jamais seul à la ligne */
-export const typeset = (text) => (lang.value === 'fr' ? nbsp(text) : text)
-
-/** Texte dans la langue courante ; {n} est remplacé par vars.n */
-export function t(key, vars = {}) {
-  const value = lookup(DICT[lang.value], key) ?? lookup(DICT.fr, key) ?? key
-  if (typeof value !== 'string') return value
-  return typeset(value.replace(/\{(\w+)\}/g, (match, k) => vars[k] ?? match))
-}
-
-const locale = () => (lang.value === 'en' ? 'en-GB' : 'fr-FR')
-
-const formats = new Map()
-/** Formateur de nombres ou de dates, gardé d'un appel à l'autre : en créer un est lent */
-function format(Kind, options) {
-  const key = locale() + Object.values(options)
-  if (!formats.has(key)) formats.set(key, new Kind(locale(), options))
-  return formats.get(key)
-}
-
-/** Nombre à la typographie de la langue : 1 432 ou 1,432 */
-export const num = (value, digits = 0) => format(Intl.NumberFormat, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
-
-/** Pourcentage : « 63 % » ou "63%" */
-export const pct = (value, digits = 0) => (lang.value === 'en' ? `${num(value, digits)}%` : `${num(value, digits)}\u00a0%`)
-
-/** Chiffre clé du profil (« -34.2% ») à la typographie de la langue : « −34,2 % » */
-export function figure(value) {
-  if (!/^-?\d+([.,]\d+)?%$/.test(value)) return value
-  const digits = value.split(/[.,]/)[1]?.replace('%', '').length ?? 0
-  return pct(parseFloat(value.replace(',', '.')), digits).replace('-', '\u2212')
-}
-
-/** "2026-10" → « octobre 2026 », ou « oct. 2026 » en version courte */
-export function month(date = '', style = 'long') {
-  const [year, m] = String(date).split('-').map(Number)
-  if (!m) return String(year || '')
-  return format(Intl.DateTimeFormat, { month: style, year: 'numeric' }).format(new Date(year, m - 1, 1))
-}
-
-const COUNTS = {
-  fr: ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'],
-  en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'],
-}
-/** Petit nombre en toutes lettres, au féminin en français */
-export const count = (n) => COUNTS[lang.value][n] ?? num(n)
-
-export const content = computed(() => contentIn(lang.value))
-export { lang, setLang }
+export const t = translator(DICT)
+export { content, count, figure, lang, month, num, pct, setLang, typeset } from '../../core/typography.js'
